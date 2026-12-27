@@ -1,4 +1,4 @@
-# Vector Chat（指向通訊）— v2
+# Vector Chat（指向通訊）
 
 一個以《Cyberpunk 2077》「視線即連線」為靈感的純離線 iOS MVP：結合 Apple Ultra Wideband（`NearbyInteraction`）、`CoreMotion` 重力水平補償、選用 `ARKit` 相機輔助定位，以及加密點對點網路（`MultipeerConnectivity`），讓你**把手機朝向對方即可掃描公開名片並展開 1 對 1 指向聊天**。
 
@@ -6,7 +6,7 @@
 
 ## 📚 文件導覽
 
-- 🎯 [產品願景與 v2 規格書（`docs/goal.md`）](docs/goal.md) — 設計目標、MVP 規格、封包協定與 Roadmap
+- 🎯 [產品願景與技術規格書（`docs/goal.md`）](docs/goal.md) — 設計目標、MVP 規格、封包協定與 Roadmap
 - 🧭 [系統運作流程、實機測試與 CI 指南（`docs/workflow.md`）](docs/workflow.md) — 時序／流程圖、免費帳號實測、CI 側載打包與 Git 分支規範
 - 💼 [產品策略與商業價值分析（`docs/strategy.md`）](docs/strategy.md) — 產品定位、B2B／社群／商業錨點場景、P0–P2 改進空間與驗證指標
 - 🧱 [架構瓶頸與 UX 限制分析（`docs/bottlenecks.md`）](docs/bottlenecks.md) — 背景限制、大封包阻塞、8 人上限、耗電／NLOS 遮擋與解法優先序
@@ -45,7 +45,7 @@
 ├── .github/workflows/
 │   └── ios-ci.yml                       # 自動單元測試與無簽章 IPA 打包
 ├── docs/
-│   ├── goal.md                          # 產品願景與 v2 規格書
+│   ├── goal.md                          # 產品願景與技術規格書
 │   ├── workflow.md                      # 運作流程、測試、CI 與 Git 規範
 │   ├── strategy.md                      # 產品策略與商業價值分析
 │   └── bottlenecks.md                   # 架構瓶頸與 UX 限制分析

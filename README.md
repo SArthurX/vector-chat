@@ -1,4 +1,4 @@
-# Vector Chat — Directional UWB Communication (v2)
+# Vector Chat — Directional UWB Communication
 
 A Cyberpunk-inspired, offline-first iOS MVP that lets you **point at someone nearby to scan their public profile and start a direct 1-on-1 chat** using Apple Ultra Wideband (`NearbyInteraction`), `CoreMotion` gravity leveling, optional `ARKit` Camera Assistance, and encrypted peer-to-peer networking (`MultipeerConnectivity`).
 
@@ -6,7 +6,7 @@ A Cyberpunk-inspired, offline-first iOS MVP that lets you **point at someone nea
 
 ## 📚 Documentation
 
-- 🎯 [Product Vision & v2 Spec (`docs/goal.md`)](docs/goal.md) — design goals, MVP spec, wire protocol, and roadmap
+- 🎯 [Product Vision & Technical Spec (`docs/goal.md`)](docs/goal.md) — design goals, MVP spec, wire protocol, and roadmap
 - 🧭 [Runtime Workflow, Testing & CI Guide (`docs/workflow.md`)](docs/workflow.md) — sequence/flow diagrams, free Apple Account device testing, CI sideloading, and Git branching conventions
 - 💼 [Product Strategy & Commercial Viability (`docs/strategy.md`)](docs/strategy.md) — positioning, B2B/community/anchor scenarios, P0–P2 improvements, and validation metrics
 - 🧱 [Architecture Bottlenecks & UX Analysis (`docs/bottlenecks.md`)](docs/bottlenecks.md) — background limits, payload scaling, 8-peer cap, power/NLOS, and mitigation priorities
@@ -45,7 +45,7 @@ A Cyberpunk-inspired, offline-first iOS MVP that lets you **point at someone nea
 ├── .github/workflows/
 │   └── ios-ci.yml                       # Automated tests & unsigned IPA packaging
 ├── docs/
-│   ├── goal.md                          # Product vision & v2 spec
+│   ├── goal.md                          # Product vision & technical spec
 │   ├── workflow.md                      # Runtime flows, testing, CI & Git conventions
 │   ├── strategy.md                      # Positioning & commercial viability
 │   └── bottlenecks.md                   # Architecture & UX bottleneck analysis

@@ -1,6 +1,6 @@
-# Vector Chat v2 — 系統運作流程、實機測試與編譯指南
+# Vector Chat — 系統運作流程、實機測試與編譯指南
 
-這份文件整理目前 **Vector Chat（指向通訊）v2** 的完整程式運作流程，並說明在 **沒有付費 Apple Developer 帳號** 的情況下如何部署測試，以及本機是如何進行編譯與單元測試的。
+這份文件整理目前 **Vector Chat（指向通訊）** 的完整程式運作流程，並說明在 **沒有付費 Apple Developer 帳號** 的情況下如何部署測試，以及本機是如何進行編譯與單元測試的。
 
 ---
 
@@ -208,3 +208,7 @@ xcodebuild test -project vector-chat.xcodeproj \
 2. 完成開發後，將分支 rebase 至最新 `main` 並解決衝突。
 3. 確認 `xcodebuild` 編譯成功並通過單元測試後再合入 `main`。
 4. 合併完成後刪除已合入的工作分支，保持分支清單整潔。
+
+### 8.4 Release Tag 規範
+- 正式版號統一透過語意化 Git Tag（例如 `v0.1.0`、`v1.0.0`）在 `main` 上標記，**不在文件標題或內文硬寫版號**。
+- 推送 `v*` tag 時會自動觸發 `.github/workflows/ios-ci.yml` 執行單元測試並打包 Unsigned `.ipa` Artifact。
