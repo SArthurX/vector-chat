@@ -1,0 +1,99 @@
+name: iOS CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+      - "fix/**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Unit Tests
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select available Xcode
+        run: xcodebuild -version
+
+      - name: Resolve available iPhone Simulator
+        id: sim
+        run: |
+          SIM_ID=$(python3 - <<'PY'
+          import json, subprocess
+
+          raw = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"])
+          data = json.loads(raw)
+          candidates = []
+          for runtime, devices in data.get("devices", {}).items():
+              if "iOS" not in runtime:
+                  continue
+              for dev in devices:
+                  if dev.get("isAvailable") and dev.get("name", "").startswith("iPhone"):
+                      candidates.append((runtime, dev["name"], dev["udid"]))
+
+          if not candidates:
+              raise SystemExit("No available iPhone Simulator found")
+
+          preferred = [c for c in candidates if c[1] == "iPhone 16"]
+          chosen = sorted(preferred or candidates, key=lambda c: c[0])[-1]
+          print(chosen[2])
+          PY
+          )
+          echo "Using simulator UDID: $SIM_ID"
+          echo "id=$SIM_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: |
+          xcodebuild test \
+            -project vector-chat.xcodeproj \
+            -scheme vector-chat \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.id }}" \
+            -only-testing:vector-chatTests \
+            CODE_SIGNING_ALLOWED=NO
+
+  package-unsigned-ipa:
+    name: Package Unsigned IPA
+    runs-on: macos-15
+    needs: build-and-test
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build unsigned Release app for iphoneos
+        run: |
+          xcodebuild build \
+            -project vector-chat.xcodeproj \
+            -scheme vector-chat \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package Payload into unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/vector-chat.app build/Payload/
+          cd build
+          zip -qry vector-chat-unsigned.ipa Payload
+          ls -lh vector-chat-unsigned.ipa
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vector-chat-unsigned-ipa
+          path: build/vector-chat-unsigned.ipa
+          retention-days: 30
