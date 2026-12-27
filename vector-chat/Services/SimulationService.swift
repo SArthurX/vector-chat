@@ -14,6 +14,16 @@ final class SimulationService {
         let autoReplies: [String]
     }
 
+    struct SimulatedSample: Sendable {
+        let id: String
+        let profile: UserProfile
+        let isStealth: Bool
+        let distance: Float
+        /// Raw UWB direction in the tilted device coordinate frame (+x right, +y up, -z rear camera).
+        let rawDirection: SIMD3<Float>
+        let convergence: ConvergenceState
+    }
+
     private let targets: [SimulatedTarget] = [
         SimulatedTarget(
             id: "sim-v",
@@ -90,10 +100,45 @@ final class SimulationService {
     private var replyCounters: [String: Int] = [:]
     private var scheduledTasks: [Task<Void, Never>] = []
 
-    var headingDegrees: Double = 0
-    var onPeersTick: (([NearbyPeer]) -> Void)?
+    private var arSweepAccumulatedDegrees: Double = 0
+    private var lastSweepHeadingDegrees: Double?
+    private var isARCalibrated = false
+
+    var headingDegrees: Double = 0 {
+        didSet {
+            guard isARModeActive, !isARCalibrated else { return }
+            if let last = lastSweepHeadingDegrees {
+                arSweepAccumulatedDegrees += abs(headingDegrees - last)
+                if arSweepAccumulatedDegrees >= 12 {
+                    isARCalibrated = true
+                }
+            }
+            lastSweepHeadingDegrees = headingDegrees
+        }
+    }
+
+    var pitchDegrees: Double = 35
+
+    var isARModeActive: Bool = false {
+        didSet {
+            guard isARModeActive != oldValue else { return }
+            if isARModeActive {
+                isARCalibrated = false
+                arSweepAccumulatedDegrees = 0
+                lastSweepHeadingDegrees = headingDegrees
+            } else {
+                lastSweepHeadingDegrees = nil
+            }
+        }
+    }
+
+    var onSamplesTick: (([SimulatedSample], SIMD3<Float>) -> Void)?
     var onMessageDelivered: ((_ peerID: String, _ messageID: UUID) -> Void)?
     var onSimulatedReply: ((_ message: ChatMessage) -> Void)?
+
+    func markARCalibrated() {
+        isARCalibrated = true
+    }
 
     func start() {
         stop()
@@ -149,8 +194,19 @@ final class SimulationService {
         let now = Date()
         let t = now.timeIntervalSince(startDate)
         let viewerYaw = SpatialMath.radians(Float(headingDegrees))
+        let viewerPitch = SpatialMath.radians(Float(pitchDegrees))
+        let gravity = SpatialMath.gravityVector(pitchRadians: viewerPitch)
 
-        let peers = targets.map { target -> NearbyPeer in
+        let convergenceState: ConvergenceState
+        if !isARModeActive {
+            convergenceState = .unknown
+        } else if isARCalibrated {
+            convergenceState = .converged
+        } else {
+            convergenceState = .notConverged(hints: ["請左右拖曳水平轉向滑桿掃視（≥12°）以校準空間定位"])
+        }
+
+        let samples = targets.map { target -> SimulatedSample in
             let swayAz = Float(sin(t * 0.55 + target.driftPhase)) * 1.4
             let swayDist = Float(cos(t * 0.4 + target.driftPhase)) * 0.08
             let swayEl = Float(sin(t * 0.35 + target.driftPhase)) * 1.0
@@ -164,33 +220,19 @@ final class SimulationService {
                 sin(el),
                 -cos(az) * cos(el)
             )
-            let relativeDir = SpatialMath.rotateHorizontal(direction: worldDir, byYawRadians: -viewerYaw)
-            let relAz = SpatialMath.azimuth(of: relativeDir)
-            let relEl = SpatialMath.elevation(of: relativeDir)
-            let offAxis = SpatialMath.offAxisAngle(of: relativeDir)
+            let yawedWorldDir = SpatialMath.rotateHorizontal(direction: worldDir, byYawRadians: -viewerYaw)
+            let tiltedRawDir = SpatialMath.tiltToDeviceFrame(worldDirection: yawedWorldDir, pitchRadians: viewerPitch)
 
-            let spatial = SpatialReading(
-                distance: distance,
-                direction: relativeDir,
-                worldPosition: nil,
-                azimuthRadians: relAz,
-                elevationRadians: relEl,
-                offAxisRadians: offAxis,
-                updatedAt: now
-            )
-
-            return NearbyPeer(
+            return SimulatedSample(
                 id: target.id,
-                fallbackName: target.isStealth ? "隱身訊號" : target.profile.nickname,
-                profile: target.isStealth ? nil : target.profile,
+                profile: target.profile,
                 isStealth: target.isStealth,
-                linkState: .ranging,
-                spatial: spatial,
-                unreadCount: 0,
-                isSimulated: true
+                distance: distance,
+                rawDirection: tiltedRawDir,
+                convergence: convergenceState
             )
         }
 
-        onPeersTick?(peers)
+        onSamplesTick?(samples, gravity)
     }
 }

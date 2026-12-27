@@ -46,6 +46,13 @@ final class VectorChatCoordinator {
             simulation.headingDegrees = simulatedHeadingDegrees
         }
     }
+    var simulatedPitchDegrees: Double = 35 {
+        didSet {
+            simulation.pitchDegrees = simulatedPitchDegrees
+        }
+    }
+    var isTiltCompensationEnabled: Bool = true
+    var currentGravity: SIMD3<Float> = SIMD3<Float>(0, -1, 0)
 
     var peers: [String: NearbyPeer] = [:]
     var targeting: TargetingSnapshot = .idle
@@ -59,6 +66,7 @@ final class VectorChatCoordinator {
     private let store: LocalStore
     private let transport = PeerTransport()
     private let uwb = UWBRangingService()
+    private let motion = DeviceMotionService()
     private let simulation = SimulationService()
     private let notifications = NotificationService()
     private var targetingEngine = TargetingEngine()
@@ -114,6 +122,25 @@ final class VectorChatCoordinator {
         return peers[manualID] != nil && targeting.lockedPeerID != manualID
     }
 
+    var currentPitchDegrees: Float {
+        SpatialMath.pitchDegrees(fromGravity: currentGravity)
+    }
+
+    var isARConverged: Bool {
+        let activePeers = peers.values.filter { $0.linkState != .disconnected }
+        guard !activePeers.isEmpty else { return false }
+        return activePeers.contains { $0.convergence.isConverged }
+    }
+
+    var activeConvergenceHint: String? {
+        guard hudMode == .arCamera else { return nil }
+        if let activeID = activePeerForHUD?.id,
+           let hint = peers[activeID]?.convergence.primaryHint {
+            return hint
+        }
+        return sortedPeers.compactMap { $0.convergence.primaryHint }.first
+    }
+
     func start() {
         guard !hasStarted else { return }
         hasStarted = true
@@ -137,6 +164,7 @@ final class VectorChatCoordinator {
         bannerDismissTask = nil
         transport.stop()
         uwb.stopAll()
+        motion.stop()
         simulation.stop()
     }
 
@@ -159,9 +187,15 @@ final class VectorChatCoordinator {
 
     func setHUDMode(_ mode: HUDMode) {
         hudMode = mode
+        simulation.isARModeActive = (mode == .arCamera)
         if mode == .scanner {
             uwb.attachARSession(nil)
         }
+        refreshTargeting()
+    }
+
+    func triggerSimulatedARCalibration() {
+        simulation.markARCalibrated()
     }
 
     func attachARSession(_ arSession: ARSession?) {
@@ -257,16 +291,20 @@ final class VectorChatCoordinator {
     private func startRealHardware() {
         permissionWarning = nil
         simulation.stop()
+        motion.start()
         transport.start(localPeerID: localPeerID, nickname: isStealth ? "Stealth" : localProfile.nickname)
     }
 
     private func startSimulation() {
         transport.stop()
         uwb.stopAll()
+        motion.stop()
         peers.removeAll()
         targetingEngine.reset()
         targeting = .idle
         simulation.headingDegrees = simulatedHeadingDegrees
+        simulation.pitchDegrees = simulatedPitchDegrees
+        simulation.isARModeActive = (hudMode == .arCamera)
         simulation.start()
     }
 
@@ -302,6 +340,11 @@ final class VectorChatCoordinator {
         uwb.onSpatialUpdate = { [weak self] peerID, distance, direction, worldPosition in
             self?.handleSpatialUpdate(peerID: peerID, distance: distance, direction: direction, worldPosition: worldPosition)
         }
+        uwb.onConvergenceUpdate = { [weak self] peerID, state in
+            guard let self, var peer = self.peers[peerID] else { return }
+            peer.convergence = state
+            self.peers[peerID] = peer
+        }
         uwb.onRangingLost = { [weak self] peerID, _ in
             guard let self, var peer = self.peers[peerID] else { return }
             peer.spatial = nil
@@ -327,8 +370,12 @@ final class VectorChatCoordinator {
             }
         }
 
-        simulation.onPeersTick = { [weak self] simulatedPeers in
-            self?.handleSimulatedTick(simulatedPeers)
+        motion.onGravityUpdate = { [weak self] gravity in
+            self?.currentGravity = gravity
+        }
+
+        simulation.onSamplesTick = { [weak self] samples, gravity in
+            self?.handleSimulatedTick(samples, gravity: gravity)
         }
         simulation.onMessageDelivered = { [weak self] peerID, messageID in
             self?.markMessageDelivered(peerID: peerID, messageID: messageID)
@@ -467,17 +514,24 @@ final class VectorChatCoordinator {
             SpatialMath.smoothDistance(previous: peer.spatial?.distance, current: $0)
         } ?? peer.spatial?.distance
 
-        let smoothedDirection = direction.map {
-            SpatialMath.smoothDirection(previous: peer.spatial?.direction, current: $0)
-        } ?? peer.spatial?.direction
+        let smoothedRawDirection = direction.map {
+            SpatialMath.smoothDirection(previous: peer.spatial?.rawDirection, current: $0)
+        } ?? peer.spatial?.rawDirection
 
-        let az = smoothedDirection.map { SpatialMath.azimuth(of: $0) }
-        let el = smoothedDirection.map { SpatialMath.elevation(of: $0) }
-        let offAxis = smoothedDirection.map { SpatialMath.offAxisAngle(of: $0) }
+        let effectiveDirection = smoothedRawDirection.map { raw in
+            isTiltCompensationEnabled
+                ? SpatialMath.levelDirection(raw, gravity: currentGravity)
+                : raw
+        }
+
+        let az = effectiveDirection.map { SpatialMath.azimuth(of: $0) }
+        let el = effectiveDirection.map { SpatialMath.elevation(of: $0) }
+        let offAxis = effectiveDirection.map { SpatialMath.offAxisAngle(of: $0) }
 
         peer.spatial = SpatialReading(
             distance: smoothedDistance,
-            direction: smoothedDirection,
+            direction: effectiveDirection,
+            rawDirection: smoothedRawDirection,
             worldPosition: worldPosition,
             azimuthRadians: az,
             elevationRadians: el,
@@ -489,18 +543,47 @@ final class VectorChatCoordinator {
         refreshTargeting()
     }
 
-    private func handleSimulatedTick(_ simulatedPeers: [NearbyPeer]) {
-        for var incoming in simulatedPeers {
-            if let existing = peers[incoming.id] {
-                incoming.unreadCount = existing.unreadCount
-            }
-            peers[incoming.id] = incoming
+    private func handleSimulatedTick(_ samples: [SimulationService.SimulatedSample], gravity: SIMD3<Float>) {
+        currentGravity = gravity
+        let now = Date()
+
+        for sample in samples {
+            var peer = peers[sample.id] ?? NearbyPeer(
+                id: sample.id,
+                fallbackName: sample.isStealth ? "隱身訊號" : sample.profile.nickname,
+                profile: sample.isStealth ? nil : sample.profile,
+                isStealth: sample.isStealth,
+                linkState: .ranging,
+                isSimulated: true
+            )
+
+            let smoothedDistance = SpatialMath.smoothDistance(previous: peer.spatial?.distance, current: sample.distance)
+            let smoothedRaw = SpatialMath.smoothDirection(previous: peer.spatial?.rawDirection, current: sample.rawDirection)
+            let effectiveDirection = isTiltCompensationEnabled
+                ? SpatialMath.levelDirection(smoothedRaw, gravity: gravity)
+                : smoothedRaw
+
+            peer.spatial = SpatialReading(
+                distance: smoothedDistance,
+                direction: effectiveDirection,
+                rawDirection: smoothedRaw,
+                worldPosition: nil,
+                azimuthRadians: SpatialMath.azimuth(of: effectiveDirection),
+                elevationRadians: SpatialMath.elevation(of: effectiveDirection),
+                offAxisRadians: SpatialMath.offAxisAngle(of: effectiveDirection),
+                updatedAt: now
+            )
+            peer.convergence = sample.convergence
+            peer.linkState = .ranging
+            peer.isSimulated = true
+            peers[sample.id] = peer
         }
         refreshTargeting()
     }
 
     private func refreshTargeting() {
-        let snapshot = targetingEngine.update(peers: Array(peers.values), now: Date())
+        let mode: TargetingMode = (hudMode == .arCamera) ? .cameraAxis : .horizontal
+        let snapshot = targetingEngine.update(peers: Array(peers.values), mode: mode, now: Date())
         targeting = snapshot
         if snapshot.didJustLock {
             lockHaptic.impactOccurred()

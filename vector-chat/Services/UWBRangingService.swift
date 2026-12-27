@@ -21,6 +21,7 @@ final class UWBRangingService: NSObject {
     private var foregroundObserver: NSObjectProtocol?
 
     var onSpatialUpdate: ((_ peerID: String, _ distance: Float?, _ direction: SIMD3<Float>?, _ worldPosition: SIMD3<Float>?) -> Void)?
+    var onConvergenceUpdate: ((_ peerID: String, _ state: ConvergenceState) -> Void)?
     var onRangingLost: ((_ peerID: String, _ reason: NINearbyObject.RemovalReason) -> Void)?
     var onSessionSuspended: ((_ peerID: String) -> Void)?
     var onSessionInvalidated: ((_ peerID: String) -> Void)?
@@ -173,6 +174,26 @@ extension UWBRangingService: NISessionDelegate {
 
     nonisolated func session(
         _ session: NISession,
+        didUpdateAlgorithmConvergence convergence: NIAlgorithmConvergence,
+        for object: NINearbyObject?
+    ) {
+        let state = Self.mapConvergenceStatus(convergence.status)
+        let token = object?.discoveryToken
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let targetPeerID: String?
+            if let token {
+                targetPeerID = self.peerIDByToken[token]
+            } else {
+                targetPeerID = self.peerID(for: session)
+            }
+            guard let targetPeerID else { return }
+            self.onConvergenceUpdate?(targetPeerID, state)
+        }
+    }
+
+    nonisolated func session(
+        _ session: NISession,
         didRemove nearbyObjects: [NINearbyObject],
         reason: NINearbyObject.RemovalReason
     ) {
@@ -216,6 +237,33 @@ extension UWBRangingService: NISessionDelegate {
             self.removePeer(peerID)
             self.onSessionInvalidated?(peerID)
             AppLog.uwb.error("NISession invalidated for \(peerID.prefix(8), privacy: .public): \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    nonisolated private static func mapConvergenceStatus(_ status: NIAlgorithmConvergenceStatus) -> ConvergenceState {
+        switch status {
+        case .unknown:
+            return .unknown
+        case .converged:
+            return .converged
+        case .notConverged(let reasons):
+            let hints = reasons.map { reason -> String in
+                switch reason {
+                case .insufficientLighting:
+                    return "環境光線不足，請移至較明亮處"
+                case .insufficientHorizontalSweep:
+                    return "請左右水平輕移裝置以校準"
+                case .insufficientVerticalSweep:
+                    return "請上下微幅掃視以校準"
+                case .insufficientMovement:
+                    return "請稍微移動裝置以協助收斂"
+                default:
+                    return "正在校準空間定位..."
+                }
+            }
+            return .notConverged(hints: hints.isEmpty ? ["正在校準空間定位..."] : hints)
+        @unknown default:
+            return .unknown
         }
     }
 }

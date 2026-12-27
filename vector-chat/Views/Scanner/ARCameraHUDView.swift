@@ -78,27 +78,66 @@ struct ARCameraHUDView: View {
                 .allowsHitTesting(false)
 
                 // Top status strip inside AR viewport
-                VStack {
-                    HStack {
+                VStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         TelemetryBadge(
                             text: supportsARKitCamera ? "AR OPTIC LINK" : "AR 模擬視場",
                             color: supportsARKitCamera ? HUDTheme.cyan : HUDTheme.amber
                         )
+                        TelemetryBadge(
+                            text: String(format: "傾角 %.0f°", coordinator.currentPitchDegrees),
+                            color: HUDTheme.textSecondary
+                        )
                         Spacer()
                         TelemetryBadge(
-                            text: coordinator.targeting.lockedPeerID != nil ? "LOCKED" : "TRACKING",
-                            color: reticleColor
+                            text: convergenceBadgeText,
+                            color: convergenceBadgeColor
                         )
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
 
+                    if let hint = coordinator.activeConvergenceHint {
+                        HStack(spacing: 8) {
+                            Image(systemName: "viewfinder.circle")
+                                .font(.system(size: 13, weight: .bold))
+                                .foregroundStyle(HUDTheme.amber)
+                            Text(hint)
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(HUDTheme.textPrimary)
+                                .lineLimit(2)
+                            Spacer(minLength: 4)
+                            if coordinator.isSimulationMode {
+                                Button("完成校準") {
+                                    coordinator.triggerSimulatedARCalibration()
+                                }
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .foregroundStyle(HUDTheme.background)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 4)
+                                .background(HUDTheme.amber, in: Capsule())
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(HUDTheme.background.opacity(0.84), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .stroke(HUDTheme.amber.opacity(0.55), lineWidth: 1)
+                        )
+                        .padding(.horizontal, 16)
+                    }
+
                     Spacer()
 
                     if coordinator.isSimulationMode {
-                        SimulationHeadingControl(headingDegrees: $coordinator.simulatedHeadingDegrees)
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 8)
+                        SimulationHeadingControl(
+                            headingDegrees: $coordinator.simulatedHeadingDegrees,
+                            pitchDegrees: $coordinator.simulatedPitchDegrees,
+                            isTiltCompensationEnabled: $coordinator.isTiltCompensationEnabled
+                        )
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
                     }
                 }
             }
@@ -123,12 +162,36 @@ struct ARCameraHUDView: View {
         return HUDTheme.cyan
     }
 
+    private var convergenceBadgeText: String {
+        if coordinator.targeting.lockedPeerID != nil && coordinator.isARConverged {
+            return "LOCKED"
+        }
+        if coordinator.isARConverged {
+            return "AR CONVERGED"
+        }
+        if coordinator.activeConvergenceHint != nil {
+            return "CALIBRATING"
+        }
+        return coordinator.targeting.lockedPeerID != nil ? "LOCKED" : "TRACKING"
+    }
+
+    private var convergenceBadgeColor: Color {
+        if coordinator.isARConverged {
+            return coordinator.targeting.lockedPeerID != nil ? reticleColor : HUDTheme.acid
+        }
+        if coordinator.activeConvergenceHint != nil {
+            return HUDTheme.amber
+        }
+        return reticleColor
+    }
+
     private func fallbackPoints(in size: CGSize) -> [String: CGPoint] {
         var result: [String: CGPoint] = [:]
         for peer in coordinator.sortedPeers {
-            guard let spatial = peer.spatial, let dir = spatial.direction else { continue }
-            let az = spatial.azimuthRadians ?? SpatialMath.azimuth(of: dir)
-            let el = spatial.elevationRadians ?? SpatialMath.elevation(of: dir)
+            guard let spatial = peer.spatial,
+                  let dir = spatial.rawDirection ?? spatial.direction else { continue }
+            let az = SpatialMath.azimuth(of: dir)
+            let el = SpatialMath.elevation(of: dir)
             if let point = SpatialMath.fallbackViewportPoint(
                 azimuth: az,
                 elevation: el,
@@ -310,9 +373,9 @@ private struct ARWorldViewContainer: UIViewRepresentable {
                     }
                 }
 
-                if let dir = spatial.direction {
-                    let az = spatial.azimuthRadians ?? SpatialMath.azimuth(of: dir)
-                    let el = spatial.elevationRadians ?? SpatialMath.elevation(of: dir)
+                if let dir = spatial.rawDirection ?? spatial.direction {
+                    let az = SpatialMath.azimuth(of: dir)
+                    let el = SpatialMath.elevation(of: dir)
                     if let fallback = SpatialMath.fallbackViewportPoint(azimuth: az, elevation: el, viewportSize: size) {
                         projected[peer.id] = fallback
                     }

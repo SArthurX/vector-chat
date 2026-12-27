@@ -15,6 +15,21 @@ struct DirectionalScannerView: View {
             )
             .padding(.horizontal, 16)
 
+            // Posture / tilt compensation telemetry pill
+            HStack(spacing: 8) {
+                TelemetryBadge(
+                    text: String(format: "傾角 %.0f°", coordinator.currentPitchDegrees),
+                    color: HUDTheme.textSecondary
+                )
+                TelemetryBadge(
+                    text: coordinator.isTiltCompensationEnabled ? "水平補償 ON" : "RAW 原始向量",
+                    color: coordinator.isTiltCompensationEnabled ? HUDTheme.acid : HUDTheme.amber
+                )
+                Spacer()
+                TelemetryBadge(text: "MODE: HORIZONTAL", color: HUDTheme.cyan)
+            }
+            .padding(.horizontal, 16)
+
             GeometryReader { geo in
                 let side = min(geo.size.width - 24, geo.size.height - 8, 330)
                 let radius = max(80, side / 2)
@@ -148,8 +163,12 @@ struct DirectionalScannerView: View {
             }
 
             if coordinator.isSimulationMode {
-                SimulationHeadingControl(headingDegrees: $coordinator.simulatedHeadingDegrees)
-                    .padding(.horizontal, 16)
+                SimulationHeadingControl(
+                    headingDegrees: $coordinator.simulatedHeadingDegrees,
+                    pitchDegrees: $coordinator.simulatedPitchDegrees,
+                    isTiltCompensationEnabled: $coordinator.isTiltCompensationEnabled
+                )
+                .padding(.horizontal, 16)
             }
         }
     }
@@ -287,20 +306,33 @@ private struct RadarBlipView: View {
 
 struct SimulationHeadingControl: View {
     @Binding var headingDegrees: Double
+    @Binding var pitchDegrees: Double
+    @Binding var isTiltCompensationEnabled: Bool
 
     var body: some View {
         VStack(spacing: 6) {
-            HStack {
-                Label("模擬轉向掃描", systemImage: "gyroscope")
+            HStack(spacing: 8) {
+                Label("模擬姿態", systemImage: "gyroscope")
                     .font(.system(size: 11, weight: .semibold, design: .monospaced))
                     .foregroundStyle(HUDTheme.amber)
                 Spacer()
-                Text(String(format: "%+.0f°", headingDegrees))
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundStyle(HUDTheme.textPrimary)
+                Button {
+                    isTiltCompensationEnabled.toggle()
+                } label: {
+                    Text(isTiltCompensationEnabled ? "補償 ON" : "補償 OFF")
+                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(isTiltCompensationEnabled ? HUDTheme.background : HUDTheme.amber)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(
+                            isTiltCompensationEnabled ? HUDTheme.acid : HUDTheme.amber.opacity(0.18),
+                            in: Capsule()
+                        )
+                }
                 Button("歸零") {
                     withAnimation(.easeOut(duration: 0.2)) {
                         headingDegrees = 0
+                        pitchDegrees = 35
                     }
                 }
                 .font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -310,8 +342,31 @@ struct SimulationHeadingControl: View {
                 .background(HUDTheme.cyan.opacity(0.14), in: Capsule())
             }
 
-            Slider(value: $headingDegrees, in: -90...90, step: 1)
-                .tint(HUDTheme.amber)
+            HStack(spacing: 8) {
+                Text("水平")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(HUDTheme.textSecondary)
+                    .frame(width: 28, alignment: .leading)
+                Slider(value: $headingDegrees, in: -90...90, step: 1)
+                    .tint(HUDTheme.amber)
+                Text(String(format: "%+.0f°", headingDegrees))
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(HUDTheme.textPrimary)
+                    .frame(width: 36, alignment: .trailing)
+            }
+
+            HStack(spacing: 8) {
+                Text("傾角")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(HUDTheme.textSecondary)
+                    .frame(width: 28, alignment: .leading)
+                Slider(value: $pitchDegrees, in: 0...75, step: 1)
+                    .tint(HUDTheme.cyan)
+                Text(String(format: "%.0f°", pitchDegrees))
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(HUDTheme.textPrimary)
+                    .frame(width: 36, alignment: .trailing)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
