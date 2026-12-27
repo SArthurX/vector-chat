@@ -21,9 +21,38 @@ enum PeerLinkState: String, Equatable, Sendable {
     }
 }
 
+enum ConvergenceState: Equatable, Sendable {
+    case unknown
+    case converged
+    case notConverged(hints: [String])
+
+    var isConverged: Bool {
+        if case .converged = self { return true }
+        return false
+    }
+
+    var primaryHint: String? {
+        if case .notConverged(let hints) = self {
+            return hints.first
+        }
+        return nil
+    }
+
+    var badgeText: String {
+        switch self {
+        case .converged: return "AR CONVERGED"
+        case .notConverged: return "CALIBRATING"
+        case .unknown: return "TRACKING"
+        }
+    }
+}
+
 struct SpatialReading: Equatable, Sendable {
     var distance: Float?
+    /// Gravity-leveled (when compensation enabled) or effective direction used by scanner HUD.
     var direction: SIMD3<Float>?
+    /// Smoothed raw device-frame direction aligned with the physical rear camera axis.
+    var rawDirection: SIMD3<Float>?
     var worldPosition: SIMD3<Float>?
     var azimuthRadians: Float?
     var elevationRadians: Float?
@@ -38,6 +67,7 @@ struct NearbyPeer: Identifiable, Equatable, Sendable {
     var isStealth: Bool
     var linkState: PeerLinkState
     var spatial: SpatialReading?
+    var convergence: ConvergenceState
     var unreadCount: Int
     var isSimulated: Bool
 
@@ -48,6 +78,7 @@ struct NearbyPeer: Identifiable, Equatable, Sendable {
         isStealth: Bool = false,
         linkState: PeerLinkState = .discovered,
         spatial: SpatialReading? = nil,
+        convergence: ConvergenceState = .unknown,
         unreadCount: Int = 0,
         isSimulated: Bool = false
     ) {
@@ -57,6 +88,7 @@ struct NearbyPeer: Identifiable, Equatable, Sendable {
         self.isStealth = isStealth
         self.linkState = linkState
         self.spatial = spatial
+        self.convergence = convergence
         self.unreadCount = unreadCount
         self.isSimulated = isSimulated
     }

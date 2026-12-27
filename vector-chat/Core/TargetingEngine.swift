@@ -1,5 +1,12 @@
 import Foundation
 
+enum TargetingMode: Equatable, Sendable {
+    /// Scanner HUD: judges lock by gravity-leveled horizontal azimuth and world elevation.
+    case horizontal
+    /// AR HUD: judges lock by 3D off-axis angle relative to the physical rear camera axis.
+    case cameraAxis
+}
+
 struct TargetingConfig: Equatable, Sendable {
     var acquireHalfAngleDegrees: Float = 18
     var releaseHalfAngleDegrees: Float = 26
@@ -46,12 +53,15 @@ struct TargetingEngine: Sendable {
         switchChallengerSince = nil
     }
 
-    mutating func update(peers: [NearbyPeer], now: Date = Date()) -> TargetingSnapshot {
+    mutating func update(
+        peers: [NearbyPeer],
+        mode: TargetingMode = .horizontal,
+        now: Date = Date()
+    ) -> TargetingSnapshot {
         let scored = peers.compactMap { peer -> (id: String, offAxisDeg: Float, distance: Float?)? in
             guard peer.linkState != .disconnected,
                   let spatial = peer.spatial,
-                  now.timeIntervalSince(spatial.updatedAt) <= config.staleTimeoutSeconds,
-                  let direction = spatial.direction else {
+                  now.timeIntervalSince(spatial.updatedAt) <= config.staleTimeoutSeconds else {
                 return nil
             }
 
@@ -59,13 +69,23 @@ struct TargetingEngine: Sendable {
                 return nil
             }
 
-            let elevationDeg = abs(SpatialMath.degrees(spatial.elevationRadians ?? SpatialMath.elevation(of: direction)))
-            guard elevationDeg <= config.maxElevationDegrees else {
-                return nil
+            let angleDeg: Float
+            switch mode {
+            case .horizontal:
+                guard let direction = spatial.direction else { return nil }
+                let elevationDeg = abs(SpatialMath.degrees(spatial.elevationRadians ?? SpatialMath.elevation(of: direction)))
+                guard elevationDeg <= config.maxElevationDegrees else {
+                    return nil
+                }
+                let azRad = spatial.azimuthRadians ?? SpatialMath.azimuth(of: direction)
+                angleDeg = abs(SpatialMath.degrees(azRad))
+
+            case .cameraAxis:
+                guard let camDir = spatial.rawDirection ?? spatial.direction else { return nil }
+                angleDeg = SpatialMath.degrees(SpatialMath.offAxisAngle(of: camDir))
             }
 
-            let offAxisDeg = SpatialMath.degrees(spatial.offAxisRadians ?? SpatialMath.offAxisAngle(of: direction))
-            return (peer.id, offAxisDeg, spatial.distance)
+            return (peer.id, angleDeg, spatial.distance)
         }
 
         let byID = Dictionary(uniqueKeysWithValues: scored.map { ($0.id, $0) })
