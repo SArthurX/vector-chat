@@ -173,6 +173,18 @@ xcodebuild test -project vector-chat.xcodeproj \
 
 若改在 Xcode GUI 執行，直接打開 `vector-chat.xcodeproj`，目標選 `iPhone 16`（或任意 iOS 17+/18+ Simulator）按 `Cmd + R` 即可啟動模擬演練模式，按 `Cmd + U` 執行測試。
 
+### 7.3 GitHub Actions CI 與免費 Unsigned `.ipa` 打包
+專案已內建 [.github/workflows/ios-ci.yml](file:///Users/sx/vector-chat/.github/workflows/ios-ci.yml)（無須付費 Apple Developer 帳號即可運作）：
+
+- **`build-and-test`（每次 push `main` / `feat/**` / `fix/**`、開 PR 或打 `v*` tag 自動觸發）**：在 `macos-15` runner 動態尋找可用的 iPhone Simulator，執行 `xcodebuild test -only-testing:vector-chatTests`（`CODE_SIGNING_ALLOWED=NO`）。
+- **`package-unsigned-ipa`（手動觸發 `workflow_dispatch` 或推送 `v*` tag）**：以 `Release -sdk iphoneos` 無簽章編譯並打包成 `vector-chat-unsigned.ipa`（保留 30 天 Artifact）。
+
+#### 沒有付費帳號怎麼把 CI 產出的 `.ipa` 裝進 iPhone？
+1. 至 GitHub Actions 下載 `vector-chat-unsigned-ipa` artifact，取得 `vector-chat-unsigned.ipa`。
+2. 使用 **Sideloadly**、**AltStore** 或 **SideStore** 填入自己的免費 Apple Account 簽章側載至 iPhone（免裝 Xcode）。
+3. 本專案 P2P 連線依據 `serviceType = "vectorchat"` 而非 Bundle ID，因此不同測試者側載時換成各自 Bundle ID 仍可正常 UWB 互連。
+4. 同樣受限於免費簽章規範（7 天續簽、單機最多 3 個自簽 App）；未來若升級付費 Apple Developer Program（\$99/年），可直接改接 **Xcode Cloud** 或 **GitHub Actions + Fastlane** 上傳 TestFlight（90 天有效期、免收集 UDID）。
+
 ---
 
 ## 8. Git 分支與提交規範
@@ -182,6 +194,7 @@ xcodebuild test -project vector-chat.xcodeproj \
 - `feat/<topic>`：新功能開發（例：`feat/phase2-interactions`）。
 - `fix/<topic>`：錯誤修復。
 - `refactor/<topic>`：重構（不改變外部行為）。
+- `ci/<topic>`：CI/CD 工作流程與自動化設定（例：`ci/github-actions-ios`）。
 - `docs/<topic>`：文件新增或更新。
 - `test/<topic>`：測試新增或修正。
 
