@@ -1,267 +1,109 @@
-# Vector Chat - UWB Proximity Interaction App
+# Vector Chat — Directional UWB Communication (v2)
 
-An iOS application based on Apple's Ultra Wideband (UWB) technology and MultipeerConnectivity that precisely detects nearby iOS devices and displays their distance and direction.
+A Cyberpunk-inspired, offline-first iOS MVP that lets you **point at someone nearby to scan their public profile and start a direct 1-on-1 chat** using Apple Ultra Wideband (`NearbyInteraction`), optional `ARKit` Camera Assistance, and encrypted peer-to-peer networking (`MultipeerConnectivity`).
 
-## 🌐 Multi-language Support
+## 🌐 Documentation
 
-This documentation is available in multiple languages:
-- 🇺🇸 [English](README.md) (Current version)
-- 🇹🇼 [繁體中文](docs/translations/README_ZH-TW.md) (Traditional Chinese)
+- 🇺🇸 [English](README.md) (Current)
+- 🇹🇼 [繁體中文](docs/translations/README_ZH-TW.md)
+- 🎯 [Product Vision & v2 Spec (`docs/goal.md`)](docs/goal.md)
+- 📚 [Documentation Index (`docs/README.md`)](docs/README.md)
 
-View all available translations: [Translation Index](docs/translations/README.md)
+## ✨ Key Features
 
-## 🌟 Features
+- **Dual-Mode Cyberpunk HUD**
+  - **Directional Scanner (Default)**: Battery-friendly compass strip, 2m/4m/6m/8m radar rings, `±18°` lock cone, progress reticle, and haptic feedback on lock.
+  - **AR Optic HUD (One-Tap Toggle)**: Real-time `ARSCNView` + `NISession.setARSession(_:)` Camera Assistance with floating target badges projected in screen space (automatically falls back to a virtual perspective grid in the iOS Simulator).
+- **Accurate Spatial Math & Hysteresis Targeting**
+  - Properly follows Apple's `NINearbyObject.direction` coordinate system (`+x` right, `+y` up, `-z` straight ahead).
+  - Exponential smoothing for distance and direction, plus `18°` acquire / `26°` release hysteresis and dwell-based target switching.
+- **Public Profile & Protocol-Level Stealth**
+  - Customize your nickname, title, status, up to 3 tags, bio, avatar symbol, and neon accent color.
+  - Toggle **Stealth Mode** to stop broadcasting your profile at the protocol layer — nearby devices only see an encrypted signal and cannot initiate new chats.
+- **Offline 1-on-1 Directional Chat**
+  - Zero server, zero account required — encrypted `MCSession` per peer carrying `WirePacket` JSON payloads.
+  - Delivery acknowledgments (`sending` / `delivered` / `failed`), unread badges, in-app HUD banners, local notifications, and local persistence (up to 200 messages per peer).
+- **Built-in Simulation Mode**
+  - Automatically activates on devices without UWB hardware (including the iOS Simulator) with 3 virtual nearby nodes (`V`, `Judy`, and stealth node `Kira`), a virtual heading slider, and auto-reply chat.
 
-### Core Functionality
-- **UWB Precise Ranging**: Centimeter-level precision using U1 chip in iPhone 11 or newer models
-- **Direction Detection**: Display precise azimuth and elevation angles relative to the local device
-- **Real-time Radar View**: Visualize surrounding device positions
-- **Multi-device Support**: Support simultaneous connections with up to 8 devices
+## 📱 Requirements
 
-### Visual Interface
-- **Interactive Radar**: Scalable and draggable circular radar view
-- **Device List**: Display detailed information of all detected devices
-- **Real-time Updates**: Distance and direction data updated in real-time
-- **Status Indicators**: Visual UWB connection status display
+- **Xcode**: 16.0 or newer
+- **iOS**: 17.0 or newer
+- **Hardware**: iPhone 11 or newer (U1 / U2 chip) for real UWB ranging; Simulator supported via Simulation Mode
 
-### Advanced Features (In Development)
-- **Chat Room Invitations**: Send chat invitations to nearby devices
-- **Local Notifications**: Receive push notifications for chat invitations
-- **Message Transmission**: Send text messages through established connections
-
-## 📱 System Requirements
-
-### Hardware Requirements
-- **iPhone 11 or newer models** (equipped with U1 chip)
-- **iOS 15.0 or later**
-
-### Compatible Devices
-- iPhone 11, 11 Pro, 11 Pro Max
-- iPhone 12 series (12, 12 mini, 12 Pro, 12 Pro Max)
-- iPhone 13 series and newer models
-- iPhone 14 series and newer models
-- iPhone 15 series and newer models
-
-> **Note**: Devices that don't support UWB will display appropriate alerts but can still use basic device discovery features.
-
-## 🏗️ Technical Architecture
-
-### Core Technology Stack
-```swift
-- SwiftUI: Modern UI framework
-- NearbyInteraction: Apple's UWB ranging framework
-- MultipeerConnectivity: Inter-device network connections
-- Combine: Reactive programming
-- UserNotifications: Local notification support
-```
-
-### Architecture Design
-
-```
-Device A                          Device B
-├─ startAdvertising               ├─ startBrowsing
-├─ startBrowsing                  ├─ startAdvertising  
-│                                 │
-├─ Discover Device B              ├─ Discover Device A
-├─ Send Connection Invitation ──→ ├─ Receive Invitation
-│                                 ├─ Establish MCSession
-├─ Exchange Discovery Token ←───→ ├─ Exchange Discovery Token
-├─ Create NISession               ├─ Create NISession
-├─ Start UWB Ranging ←──────────→ ├─ Start UWB Ranging
-└─ Real-time Distance/Direction   └─ Real-time Distance/Direction
-```
-
-## 📁 Project Structure
+## 🏗️ Architecture
 
 ```
 vector-chat/
+├── App/
+│   └── VectorChatApp.swift              # App entry point (dark color scheme)
 ├── Models/
-│   ├── NearbyDevice.swift          # Device data model
-│   ├── ChatModels.swift            # Chat-related data models (In development)
-│   └── ChatInvitation.swift        # Chat invitation model
+│   ├── UserProfile.swift                # Public profile card & presets
+│   ├── ChatMessage.swift                # Message & delivery state
+│   ├── WirePacket.swift                 # Codable P2P packet protocol
+│   └── NearbyPeer.swift                 # Peer state & spatial readings
+├── Core/
+│   ├── AppLog.swift                     # os.Logger channels
+│   ├── SpatialMath.swift                # UWB math, smoothing, radar & AR projection
+│   ├── TargetingEngine.swift            # Pure state-machine lock & hysteresis engine
+│   └── LocalStore.swift                 # UserDefaults JSON persistence
 ├── Services/
-│   ├── MCService.swift             # MultipeerConnectivity service
-│   ├── NearbyInteractionManager.swift  # UWB manager (Main ViewModel)
-│   ├── NIService.swift             # NearbyInteraction service
-│   ├── ChatService.swift           # Chat service (In development)
-│   ├── ChatManager.swift           # Chat manager (In development)
-│   └── ChatroomManager.swift       # Chatroom manager (In development)
-├── Views/
-│   ├── ContentView.swift           # Main view
-│   ├── RadarView.swift             # Radar view component
-│   ├── DeviceRow.swift             # Device list item
-│   └── DeviceMarkerView.swift      # Device marker for radar
-├── Utilities/
-│   └── DebugLogger.swift           # Debug logging utility
-└── Extensions/
-    └── NINearbyObject+Extensions.swift  # NearbyInteraction extensions
+│   ├── PeerTransport.swift              # Multi-MCSession encrypted P2P transport
+│   ├── UWBRangingService.swift          # Multi-NISession ranging & ARSession fusion
+│   ├── SimulationService.swift          # Virtual targets & auto-reply chat
+│   ├── NotificationService.swift        # Local notification wrapper
+│   └── VectorChatCoordinator.swift      # Single source of truth (@Observable @MainActor)
+└── Views/
+    ├── RootHUDView.swift                # Main container, top bar & incoming banner
+    ├── Scanner/
+    │   ├── DirectionalScannerView.swift # Default compass + radar scanner HUD
+    │   └── ARCameraHUDView.swift        # AR optic HUD & simulator backdrop
+    ├── Chat/
+    │   ├── ChatRoomView.swift           # 1-on-1 directional chat UI
+    │   └── ProfileEditorView.swift      # Profile & stealth editor
+    └── Components/
+        ├── HUDTheme.swift               # Cyberpunk palette & shared HUD shapes
+        ├── TargetProfileCard.swift      # Scanned target profile / stealth card
+        └── NearbyPeerDrawer.swift       # Expandable nearby nodes drawer
+```
+
+### Wire Protocol
+
+```swift
+enum WirePacket: Codable, Equatable, Sendable {
+    case discoveryToken(Data)          // Archived NIDiscoveryToken
+    case profile(UserProfile)          // Public profile broadcast/update
+    case stealthState(isStealth: Bool) // Protocol-level stealth flag
+    case chatMessage(ChatMessage)      // 1-on-1 text message
+    case chatAck(messageID: UUID)      // Delivery acknowledgment
+}
 ```
 
 ## 🚀 Quick Start
 
-### Installation Steps
+1. Open `vector-chat.xcodeproj` in Xcode 16+.
+2. Select your signing team for physical device testing, or run directly on the iOS Simulator (Simulation Mode activates automatically).
+3. Grant **Local Network**, **Nearby Interaction**, **Camera** (optional for AR mode), and **Notifications** permissions when prompted.
 
-1. **Clone the Project**
-   ```bash
-   git clone https://github.com/SArthurX/vector-chat
-   cd vector-chat
-   ```
+## 🧪 Unit Tests
 
-2. **Open Xcode Project**
-   ```bash
-   open vector-chat.xcodeproj
-   ```
+Tests live in `vector-chatTests/vector_chatTests.swift` (Swift Testing) covering `SpatialMath`, `TargetingEngine` (ramp, hysteresis, dwell switching, range limits), `WirePacket` round-trip encoding, and `LocalStore` persistence & truncation.
 
-3. **Configure Developer Certificate**
-   - Select your development team in Xcode
-   - Ensure proper Bundle Identifier is set
-
-4. **Build and Run**
-   - Select a physical iPhone device that supports UWB
-   - Press Cmd+R to build and run
-
-### Permission Setup
-
-The application requires the following permissions:
-- **Local Network Access**: For MultipeerConnectivity
-- **Nearby Interaction**: For UWB ranging functionality
-- **Notification Permission**: For chat invitation notifications (optional)
-
-### Usage Instructions
-
-1. **Launch Application**: Open the app on a UWB-supported iPhone
-2. **Multi-device Testing**: Also launch the app on another UWB-supported iPhone
-3. **Automatic Discovery**: Devices will automatically discover and connect
-4. **View Ranging**: Check real-time distance and direction in radar view and device list
-
-## 🔧 Development Guide
-
-### Main Component Overview
-
-#### NearbyInteractionManager
-```swift
-/// UWB and multi-peer connection manager (Main ViewModel)
-class NearbyInteractionManager: NSObject, ObservableObject {
-    @Published var nearbyDevices: [MCPeerID: NearbyDevice] = [:]
-    @Published var isNISessionInvalidated = false
-    @Published var isUnsupportedDevice = false
-    
-    // Core methods
-    func start()    // Start service
-    func stop()     // Stop service
-}
+```bash
+xcodebuild test \
+  -project vector-chat.xcodeproj \
+  -scheme vector-chat \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -only-testing:vector-chatTests
 ```
 
-#### MCService
-```swift
-/// MultipeerConnectivity service management
-class MCService: NSObject, ObservableObject {
-    @Published var connectedPeers: Set<MCPeerID> = []
-    @Published var discoveredPeers: Set<MCPeerID> = []
-    
-    // Support up to 8 simultaneous device connections
-    // Each device pair uses independent MCSession
-}
-```
+## ⚠️ Known Platform Constraints
 
-#### NearbyDevice
-```swift
-/// Nearby device data model
-struct NearbyDevice: Identifiable, Equatable {
-    let id: MCPeerID
-    var displayName: String
-    var distance: Float?          // Distance (meters)
-    var direction: simd_float3?   // 3D direction vector
-    var lastUpdateTime: Date
-}
-```
-
-### Debugging and Testing
-
-#### Enable Debug Logging
-```swift
-// Configure in DebugLogger.swift
-#if DEBUG
-    print("\(timestamp) >>> \(message)")
-#endif
-```
-
-#### Common Troubleshooting
-
-1. **UWB Not Supported Error**
-   - Ensure using iPhone 11 or newer model
-   - Check iOS version is 15.0 or later
-
-2. **Devices Cannot Be Discovered**
-   - Ensure both devices are on the same Wi-Fi network
-   - Check local network permission settings
-   - Restart the application
-
-3. **Inaccurate Ranging**
-   - Ensure no metal objects blocking between devices
-   - Keep devices within 10 meters
-   - Avoid electromagnetic interference environments
-
-### Extension Development
-
-#### Adding New Features
-1. Create new files in appropriate directories
-2. Follow existing architectural patterns
-3. Use `@Published` properties to support SwiftUI binding
-4. Add appropriate error handling and logging
-
-#### Chat Feature Development (In Progress)
-```swift
-// Planned features
-- Chat invitation sending/receiving
-- Real-time message transmission
-- Chatroom management
-- Local notification integration
-```
-
-## 📚 Related Resources
-
-### Apple Official Documentation
-- [NearbyInteraction Framework](https://developer.apple.com/documentation/nearbyinteraction)
-- [MultipeerConnectivity Framework](https://developer.apple.com/documentation/multipeerconnectivity)
-- [Ultra Wideband Technology](https://developer.apple.com/ultra-wideband/)
-
-### Technical References
-- [WWDC 2020: Meet Nearby Interaction](https://developer.apple.com/videos/play/wwdc2020/10668/)
-- [Human Interface Guidelines - Nearby Interaction](https://developer.apple.com/design/human-interface-guidelines/nearby-interaction)
-
-## 🐛 Known Issues
-
-1. **Background Mode Limitations**: UWB functionality pauses when app enters background
-2. **Battery Consumption**: Continuous UWB usage increases battery consumption
-3. **Distance Limitations**: Effective ranging distance approximately 10 meters
-4. **Environmental Impact**: Metal surfaces may affect ranging accuracy
-
-## 🔄 Version History
-
-### v1.0.0 (Current Version)
-- ✅ Basic UWB ranging functionality
-- ✅ Multi-device connection support
-- ✅ Interactive radar view
-- ✅ Real-time distance and direction display
-- 🔄 Chatroom functionality (In development)
-
-## 🤝 Contributing
-
-1. Fork the project
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Create a Pull Request
+- iOS suspends `NISession` when the app enters the background; both peers need to keep the app in the foreground for live UWB ranging.
+- Effective UWB lock range is configured to 8 m (optimal indoors under 10 m without heavy metal obstructions).
+- `MultipeerConnectivity` supports up to 8 simultaneous peer sessions.
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details
-
-## 👨‍💻 Author
-
-Saxon - December 4, 2024
-
----
-
-**Note**: This application requires physical iPhone devices for testing; simulators do not support UWB functionality.
+MIT License — see [LICENSE](LICENSE).

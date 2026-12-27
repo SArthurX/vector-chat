@@ -1,263 +1,109 @@
-# Vector Chat - UWB 近距離互動應用
+# Vector Chat（指向通訊）— v2
 
-一個基於 Apple 的 Ultra Wideband (UWB) 技術和 MultipeerConnectivity 的 iOS 應用程式，可以精確偵測附近的 iOS 裝置並顯示其距離和方向。
+一個以《Cyberpunk 2077》「視線即連線」為靈感的純離線 iOS MVP：結合 Apple Ultra Wideband（`NearbyInteraction`）、選用 `ARKit` 相機輔助定位，以及加密點對點網路（`MultipeerConnectivity`），讓你**把手機朝向對方即可掃描公開名片並展開 1 對 1 指向聊天**。
 
-## 🌐 多語言支援
+## 🌐 相關文件
 
-本文檔提供多種語言版本：
-- 🇺🇸 [English](../../README.md) (主要版本)
-- 🇹🇼 [繁體中文](README_ZH-TW.md) (當前版本)
+- 🇹🇼 [繁體中文](README_ZH-TW.md)（目前版本）
+- 🇺🇸 [English](../../README.md)
+- 🎯 [產品願景與 v2 規格書（`docs/goal.md`）](../goal.md)
+- 📚 [文件索引（`docs/README.md`）](../README.md)
 
-查看所有可用翻譯：[翻譯索引](README.md)
+## ✨ 核心功能
 
-## 🌟 功能特色
-
-### 核心功能
-- **UWB 精確測距**：使用 iPhone 11 或更新型號的 U1 晶片進行公分級精確測距
-- **方向偵測**：顯示其他裝置相對於本機的精確方位角和俯仰角
-- **即時雷達視圖**：以視覺化方式顯示周圍裝置的位置
-- **多裝置支援**：同時支援最多 8 個裝置的連接
-
-### 視覺化介面
-- **互動式雷達**：可縮放和拖曳的圓形雷達視圖
-- **裝置列表**：顯示所有偵測到裝置的詳細資訊
-- **即時更新**：距離和方向資料即時更新
-- **狀態指示器**：視覺化顯示 UWB 連接狀態
-
-### 進階功能 (開發中)
-- **聊天室邀請**：向附近裝置發送聊天邀請
-- **本地通知**：接收聊天邀請的推播通知
-- **訊息傳送**：透過已建立的連接發送文字訊息
+- **雙模式 Cyberpunk HUD**
+  - **指向掃描器（預設）**：省電日常模式，包含橫向方位羅盤刻度、2m/4m/6m/8m 同心圓雷達、`±18°` 高亮鎖定錐區、中央進度準星與鎖定觸覺回饋。
+  - **AR 相機義眼 HUD（一鍵切換）**：啟動 `ARSCNView` 與 `NISession.setARSession(_:)` 融合定位，將目標鎖定框與浮動名片投影在實景畫面上（Simulator 自動切換為暗色透視虛擬視場）。
+- **正確空間座標與遲滯防抖引擎**
+  - 嚴格遵循 Apple `NINearbyObject.direction` 右手座標系（`+x` 右、`+y` 上、`-z` 正前方）。
+  - 距離與方向指數平滑濾波，搭配 `18°` 鎖定 / `26°` 釋放遲滯與 dwell 目標切換防抖。
+- **公開名片與協定層隱身模式**
+  - 可自訂暱稱、頭銜、目前狀態、最多 3 個標籤、簡介、頭像符號與霓虹主色。
+  - 開啟**隱身模式**後於協定層停止廣播個資，對方僅見加密匿名訊號且無法發起新對話。
+- **純離線 1 對 1 指向文字聊天**
+  - 零伺服器、免註冊；每個 Peer 維持獨立加密 `MCSession`，透過 `WirePacket` JSON 封包傳輸。
+  - 支援送達回執（`sending` / `delivered` / `failed`）、未讀數、HUD 來訊橫幅、本地通知與本地持久化（每個對象最多 200 則）。
+- **內建 Simulator 模擬演練模式**
+  - 無 UWB 硬體時自動啟用，內建 3 位虛擬目標（`V`、`Judy` 與隱身示範目標 `Kira`）、虛擬轉向滑桿與情境自動回覆。
 
 ## 📱 系統需求
 
-### 硬體需求
-- **iPhone 11 或更新型號** (配備 U1 晶片)
-- **iOS 15.0 或更新版本**
+- **Xcode**：16.0 以上
+- **iOS**：17.0 以上
+- **硬體需求**：實機 UWB 測距需 iPhone 11 或更新機型（U1 / U2 晶片）；Simulator 可透過模擬模式完整體驗
 
-### 相容裝置
-- iPhone 11, 11 Pro, 11 Pro Max
-- iPhone 12 系列 (12, 12 mini, 12 Pro, 12 Pro Max)
-- iPhone 13 系列及更新型號
-- iPhone 14 系列及更新型號
-- iPhone 15 系列及更新型號
-
-> **注意**：不支援 UWB 的裝置將顯示相應提示，但仍可使用基本的裝置發現功能。
-
-## 🏗️ 技術架構
-
-### 核心技術棧
-```swift
-- SwiftUI：現代化的 UI 框架
-- NearbyInteraction：Apple 的 UWB 測距框架
-- MultipeerConnectivity：裝置間的網路連接
-- Combine：響應式程式設計
-- UserNotifications：本地通知支援
-```
-
-### 架構設計
-
-```
-設備 A                           設備 B
-├─ startAdvertising                ├─ startBrowsing
-├─ startBrowsing                   ├─ startAdvertising  
-│                                  |
-├─ 發現設備                         ├─ 發現設備 A
-├─ 發送連接邀請  ─────────────────→  ├─ 接收邀請
-│                                  ├─ 建立 MCSession
-├─ 交換 Discovery Token ←────────→  ├─ 交換 Discovery Token
-├─ 建立 NISession                   ├─ 建立 NISession
-├─ 開始 UWB 測距 ←───────────────→   ├─ 開始 UWB 測距
-└─ 即時距離/方向更新              └─ 即時距離/方向更新
-```
-
-## 📁 專案結構
+## 🏗️ 系統架構
 
 ```
 vector-chat/
+├── App/
+│   └── VectorChatApp.swift              # 唯一入口點（暗色主題）
 ├── Models/
-│   ├── NearbyDevice.swift          # 裝置資料模型
-│   └── ChatModels.swift            # 聊天相關資料模型 (開發中)
+│   ├── UserProfile.swift                # 公開名片與預設頭像/配色
+│   ├── ChatMessage.swift                # 聊天訊息與送達狀態
+│   ├── WirePacket.swift                 # P2P JSON 封包協定
+│   └── NearbyPeer.swift                 # 附近節點狀態與空間讀值
+├── Core/
+│   ├── AppLog.swift                     # os.Logger 分類日誌
+│   ├── SpatialMath.swift                # UWB 座標計算、平滑濾波與投影
+│   ├── TargetingEngine.swift            # 純狀態機指向鎖定與遲滯引擎
+│   └── LocalStore.swift                 # UserDefaults JSON 本地持久化
 ├── Services/
-│   ├── MCService.swift             # MultipeerConnectivity 服務
-│   ├── NearbyInteractionManager.swift  # UWB 管理器 (主要 ViewModel)
-│   ├── NIService.swift             # NearbyInteraction 服務
-│   └── ChatroomManager.swift       # 聊天室管理器 (開發中)
-├── Views/
-│   ├── ContentView.swift           # 主視圖
-│   ├── RadarView.swift             # 雷達視圖組件
-│   └── DeviceRow.swift             # 裝置列表項目
-├── Utilities/
-│   └── DebugLogger.swift           # 調試日誌工具
-└── Extensions/
-    └── NINearbyObject+Extensions.swift  # NearbyInteraction 擴展
+│   ├── PeerTransport.swift              # 多 MCSession 加密 P2P 傳輸
+│   ├── UWBRangingService.swift          # 多 NISession 測距與 ARSession 融合
+│   ├── SimulationService.swift          # Simulator 虛擬目標與自動回覆
+│   ├── NotificationService.swift        # 本地通知封裝
+│   └── VectorChatCoordinator.swift      # 單一狀態來源 (@Observable @MainActor)
+└── Views/
+    ├── RootHUDView.swift                # 主容器、頂部控制列與來訊橫幅
+    ├── Scanner/
+    │   ├── DirectionalScannerView.swift # 預設科幻準星／雷達掃描器
+    │   └── ARCameraHUDView.swift        # AR 義眼 HUD 與虛擬視場降級
+    ├── Chat/
+    │   ├── ChatRoomView.swift           # 1 對 1 指向聊天介面
+    │   └── ProfileEditorView.swift      # 個人名片編輯與隱身設定
+    └── Components/
+        ├── HUDTheme.swift               # Cyberpunk 色票與通用 HUD 形狀
+        ├── TargetProfileCard.swift      # 鎖定目標掃描名片卡
+        └── NearbyPeerDrawer.swift       # 可展開附近節點列表抽屜
+```
+
+### `WirePacket` 封包協定
+
+```swift
+enum WirePacket: Codable, Equatable, Sendable {
+    case discoveryToken(Data)          // 序列化 NIDiscoveryToken
+    case profile(UserProfile)          // 公開名片廣播 / 更新
+    case stealthState(isStealth: Bool) // 協定層隱身狀態
+    case chatMessage(ChatMessage)      // 1 對 1 文字訊息
+    case chatAck(messageID: UUID)      // 送達確認回執
+}
 ```
 
 ## 🚀 快速開始
 
-### 安裝步驟
+1. 使用 Xcode 16+ 開啟 `vector-chat.xcodeproj`。
+2. 實機測試請設定 Development Team；或直接使用 iOS Simulator 啟動（會自動進入模擬模式）。
+3. 依提示授予**本地網路**、**附近互動（UWB）**、**相機**（選用，AR 模式）與**通知**權限。
 
-1. **克隆專案**
-   ```bash
-   git clone https://github.com/SArthurX/vector-chat
-   cd vector-chat
-   ```
+## 🧪 單元測試
 
-2. **打開 Xcode 專案**
-   ```bash
-   open vector-chat.xcodeproj
-   ```
+測試位於 `vector-chatTests/vector_chatTests.swift`（Swift Testing），涵蓋 `SpatialMath`、`TargetingEngine`（鎖定斜坡、遲滯防抖、目標切換、距離上限）、`WirePacket` 編解碼與 `LocalStore` 持久化截斷。
 
-3. **設定開發者憑證**
-   - 在 Xcode 中選擇你的開發團隊
-   - 確保已設定適當的 Bundle Identifier
-
-4. **編譯並運行**
-   - 選擇支援 UWB 的實體 iPhone 設備
-   - 按 Cmd+R 編譯並運行
-
-### 權限設定
-
-應用程式需要以下權限：
-- **本地網路存取**：用於 MultipeerConnectivity
-- **附近互動**：用於 UWB 測距功能
-- **通知權限**：用於聊天邀請通知 (可選)
-
-### 使用說明
-
-1. **啟動應用程式**：在支援 UWB 的 iPhone 上打開應用
-2. **多裝置測試**：在另一台支援 UWB 的 iPhone 上也啟動應用
-3. **自動發現**：裝置將自動發現並連接
-4. **查看測距**：在雷達視圖和裝置列表中查看即時距離和方向
-
-## 🔧 開發指南
-
-### 主要組件說明
-
-#### NearbyInteractionManager
-```swift
-/// UWB 和多點連接管理器 (主要 ViewModel)
-class NearbyInteractionManager: NSObject, ObservableObject {
-    @Published var nearbyDevices: [MCPeerID: NearbyDevice] = [:]
-    @Published var isNISessionInvalidated = false
-    @Published var isUnsupportedDevice = false
-    
-    // 核心方法
-    func start()    // 啟動服務
-    func stop()     // 停止服務
-}
+```bash
+xcodebuild test \
+  -project vector-chat.xcodeproj \
+  -scheme vector-chat \
+  -destination 'platform=iOS Simulator,name=iPhone 16' \
+  -only-testing:vector-chatTests
 ```
 
-#### MCService
-```swift
-/// MultipeerConnectivity 服務管理
-class MCService: NSObject, ObservableObject {
-    @Published var connectedPeers: Set<MCPeerID> = []
-    @Published var discoveredPeers: Set<MCPeerID> = []
-    
-    // 支援最多 8 個裝置同時連接
-    // 每對裝置使用獨立的 MCSession
-}
-```
+## ⚠️ 已知平台限制
 
-#### NearbyDevice
-```swift
-/// 附近裝置的資料模型
-struct NearbyDevice: Identifiable, Equatable {
-    let id: MCPeerID
-    var displayName: String
-    var distance: Float?          // 距離（公尺）
-    var direction: simd_float3?   // 3D 方向向量
-    var lastUpdateTime: Date
-}
-```
-
-### 調試和測試
-
-#### 啟用調試日誌
-```swift
-// 在 DebugLogger.swift 中設定
-#if DEBUG
-    print("\(timestamp) >>> \(message)")
-#endif
-```
-
-#### 常見問題排解
-
-1. **UWB 不支援錯誤**
-   - 確保使用 iPhone 11 或更新型號
-   - 檢查 iOS 版本是否為 15.0 或更新
-
-2. **裝置無法發現**
-   - 確保兩台裝置都在同一個 Wi-Fi 網路
-   - 檢查本地網路權限設定
-   - 重啟應用程式
-
-3. **測距不準確**
-   - 確保裝置間沒有金屬物體阻擋
-   - 保持裝置在 10 公尺以內
-   - 避免電磁干擾環境
-
-### 擴展開發
-
-#### 添加新功能
-1. 在適當的目錄創建新檔案
-2. 遵循現有的架構模式
-3. 使用 `@Published` 屬性支援 SwiftUI 綁定
-4. 添加適當的錯誤處理和日誌
-
-#### 聊天功能開發 (進行中)
-```swift
-// 預計功能
-- 聊天邀請發送/接收
-- 即時訊息傳送
-- 聊天室管理
-- 本地通知整合
-```
-
-## 📚 相關資源
-
-### Apple 官方文檔
-- [NearbyInteraction Framework](https://developer.apple.com/documentation/nearbyinteraction)
-- [MultipeerConnectivity Framework](https://developer.apple.com/documentation/multipeerconnectivity)
-- [Ultra Wideband Technology](https://developer.apple.com/ultra-wideband/)
-
-### 技術參考
-- [WWDC 2020: Meet Nearby Interaction](https://developer.apple.com/videos/play/wwdc2020/10668/)
-- [Human Interface Guidelines - Nearby Interaction](https://developer.apple.com/design/human-interface-guidelines/nearby-interaction)
-
-## 🐛 已知問題
-
-1. **背景模式限制**：應用進入背景時 UWB 功能會暫停
-2. **電池消耗**：連續使用 UWB 會增加電池消耗
-3. **距離限制**：有效測距範圍約為 10 公尺
-4. **環境影響**：金屬表面可能影響測距精度
-
-## 🔄 版本歷史
-
-### v1.0.0 (當前版本)
-- ✅ 基本 UWB 測距功能
-- ✅ 多裝置連接支援
-- ✅ 互動式雷達視圖
-- ✅ 即時距離和方向顯示
-- 🔄 聊天室功能 (開發中)
-
-## 🤝 貢獻指南
-
-1. Fork 專案
-2. 創建功能分支 (`git checkout -b feature/AmazingFeature`)
-3. 提交變更 (`git commit -m 'Add some AmazingFeature'`)
-4. 推送到分支 (`git push origin feature/AmazingFeature`)
-5. 創建 Pull Request
+- iOS 進入背景後會暫停 `NISession`，雙方需維持 App 於前景以進行即時 UWB 測距。
+- 預設鎖定門檻為 8 公尺（室內 10 公尺內無金屬遮擋時最佳）。
+- `MultipeerConnectivity` 同時最多支援 8 個近場連線節點。
 
 ## 📄 授權條款
 
-本專案採用 MIT 授權條款 - 詳見 [LICENSE](LICENSE) 檔案
-
-## 👨‍💻 作者
-
-Saxon - 2024/12/4
-
----
-
-**注意**：此應用程式需要實體 iPhone 裝置進行測試，模擬器不支援 UWB 功能。
+MIT License — 詳見 [LICENSE](../../LICENSE)。
