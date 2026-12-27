@@ -2,7 +2,7 @@
 
 A Cyberpunk-inspired, offline-first iOS MVP that lets you **point at someone nearby to scan their public profile and start a direct 1-on-1 chat** using Apple Ultra Wideband (`NearbyInteraction`), `CoreMotion` gravity leveling, optional `ARKit` Camera Assistance, and encrypted peer-to-peer networking (`MultipeerConnectivity`).
 
-**Languages**: 🇺🇸 [English](README.md) · 🇹🇼 [繁體中文](README.zh-TW.md)
+**Languages**: 🇺🇸 [English](README.md) · 🇹🇼 [繁體中文](docs/translations/README_ZH-TW.md) · 🇯🇵 [日本語](docs/translations/README_JA.md) · 🇫🇷 [Français](docs/translations/README_FR.md) · 🇪🇸 [Español](docs/translations/README_ES.md)
 
 ## 📚 Documentation
 
@@ -48,7 +48,12 @@ A Cyberpunk-inspired, offline-first iOS MVP that lets you **point at someone nea
 │   ├── goal.md                          # Product vision & technical spec
 │   ├── workflow.md                      # Runtime flows, testing, CI & Git conventions
 │   ├── strategy.md                      # Positioning & commercial viability
-│   └── bottlenecks.md                   # Architecture & UX bottleneck analysis
+│   ├── bottlenecks.md                   # Architecture & UX bottleneck analysis
+│   └── translations/                    # Localized READMEs (source of truth: ZH-TW)
+│       ├── README_ZH-TW.md              # Traditional Chinese (primary source)
+│       ├── README_JA.md                 # Japanese
+│       ├── README_FR.md                 # French
+│       └── README_ES.md                 # Spanish
 ├── vector-chat/
 │   ├── App/
 │   │   └── VectorChatApp.swift          # Sole @main entry point (dark color scheme)
