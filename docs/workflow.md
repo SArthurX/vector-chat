@@ -10,7 +10,7 @@ App 入口為 [VectorChatApp.swift](file:///Users/sx/vector-chat/vector-chat/App
 
 啟動時會檢查 `UWBRangingService.isHardwareSupported`（底層呼叫 `NISession.deviceCapabilities.supportsPreciseDistanceMeasurement`）自動決定模式：
 
-- **實機模式（UWB Live）**：偵測到裝置支援 UWB 時自動啟動 `PeerTransport` 與 `UWBRangingService`。若為 `DEBUG` 建置，頂部工具列也會顯示「模擬 / 實機」按鈕，方便單機隨時切換演練模式。
+- **實機模式（UWB Live）**：偵測到裝置支援 UWB 時自動啟動 `PeerTransport`、`UWBRangingService` 與 `DeviceMotionService`（20Hz 重力向量）。若為 `DEBUG` 建置，頂部工具列也會顯示「模擬 / 實機」按鈕，方便單機隨時切換演練模式。
 - **模擬演練模式（Sim Mode）**：在 iOS Simulator 或不支援 UWB 的裝置上自動啟用 `SimulationService`。
 
 同時會請求本地通知權限，並啟動一個每 `150ms` 執行一次的維護迴圈（`maintenanceTask`），負責更新 `TargetingEngine` 進度並清理已斷線超過 30 秒的舊節點。
@@ -60,14 +60,15 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    A["UWBRangingService 讀值\n(distance, direction, worldPosition)"] --> B["SpatialMath 平滑濾波\nalpha = 0.35"]
-    B --> C["座標換算 (-z 為正前方)\nazimuth = atan2(x, -z)\nelevation = asin(y)\noffAxis = acos(-z)"]
-    C --> D["TargetingEngine 狀態機\n進錐 18° / 釋放 26° / 距 ≤ 8.0m"]
+    A["UWBRangingService 讀值\n(distance, rawDirection, worldPosition)"] --> B["SpatialMath 平滑濾波\nalpha = 0.35"]
+    M["DeviceMotionService / 模擬重力向量"] --> C["重力水平補償 levelDirection\n(補償 ON 時投影回水平世界框)"]
+    B --> C
+    C --> D["TargetingEngine 模式區分判定\nSCAN: horizontal 方位角 / AR: cameraAxis 3D 離軸角"]
     D --> E{"是否鎖定目標?"}
     E -- "剛鎖定 (0.22s ramp)" --> F["觸發中等震動回饋\n顯示 TargetProfileCard"]
-    E -- "掃描中 / 鎖定維持" --> G["更新 HUD 狀態與進度環"]
+    E -- "掃描中 / 鎖定維持" --> G["更新 HUD 狀態、傾角徽章與進度環"]
     G --> H["SCAN 模式: 羅盤 + 2/4/6/8m 雷達 + ±18° 扇區"]
-    G --> I["AR 模式: ARSCNView worldPosition 投影\n(未收斂或模擬器時改用 FOV 角度投影)"]
+    G --> I["AR 模式: ARSCNView 投影 + NIAlgorithmConvergence 引導\n(未收斂或模擬器時顯示校準提示與虛擬視場)"]
 ```
 
 ### 指向鎖定參數（[TargetingEngine.swift](file:///Users/sx/vector-chat/vector-chat/Core/TargetingEngine.swift)）
@@ -82,11 +83,12 @@ flowchart TD
 | `switchDwellSeconds` | `0.25 s` | 切換候選需穩定維持 0.25 秒才接手鎖定 |
 | `staleTimeoutSeconds` | `1.5 s` | 空間讀值逾時則不再視為有效目標 |
 
-### 雙模式顯示切換
-- **SCAN 模式（預設）**：[DirectionalScannerView.swift](file:///Users/sx/vector-chat/vector-chat/Views/Scanner/DirectionalScannerView.swift) 呈現頂部方位羅盤刻度條、2/4/6/8m 同心圓雷達、`±18°` 掃描扇區與中央鎖定準星環；點按光點或底部 [NearbyPeerDrawer.swift](file:///Users/sx/vector-chat/vector-chat/Views/Components/NearbyPeerDrawer.swift) 可手動聚焦檢視。
+### 雙模式顯示與收斂引導
+- **SCAN 模式（預設）**：[DirectionalScannerView.swift](file:///Users/sx/vector-chat/vector-chat/Views/Scanner/DirectionalScannerView.swift) 呈現頂部方位羅盤刻度條、傾角／補償狀態徽章（`MODE: HORIZONTAL`）、2/4/6/8m 同心圓雷達、`±18°` 掃描扇區與中央鎖定準星環；點按光點或底部 [NearbyPeerDrawer.swift](file:///Users/sx/vector-chat/vector-chat/Views/Components/NearbyPeerDrawer.swift) 可手動聚焦檢視。
 - **AR 模式**：[ARCameraHUDView.swift](file:///Users/sx/vector-chat/vector-chat/Views/Scanner/ARCameraHUDView.swift) 在支援 ARKit 的實機上開啟 `ARSCNView` 並透過 `coordinator.attachARSession(_:)` 掛給 `UWBRangingService`：
-  - 若 `NISession.worldTransform(for:)` 已收斂，以 3D `worldPosition` 透過 `view.projectPoint` 投影至畫面（並確認 `camSpace.z < -0.1` 位於鏡頭前方）。
-  - 若尚未收斂或處於模擬器，改用 `SpatialMath.fallbackViewportPoint` 依方位角／俯仰角投影；模擬器背景則渲染透視格線虛擬視場。
+  - 監聽 `session(_:didUpdateAlgorithmConvergence:for:)`，若狀態為 `.notConverged`，於視場上方顯示中文校準提示（光線不足、水平/垂直掃視不足、移動不足）並將徽章標示為 `CALIBRATING`；收斂後顯示 `AR CONVERGED`。
+  - 鎖定與視場降級投影皆使用原始鏡頭軸向量（`rawDirection`），讓鏡頭對準誰就投影並鎖定誰。
+  - 若 `NISession.worldTransform(for:)` 已收斂，以 3D `worldPosition` 透過 `view.projectPoint` 投影至畫面（並確認 `camSpace.z < -0.1` 位於鏡頭前方）；未收斂或模擬器時改用 `SpatialMath.fallbackViewportPoint`。
   - 切回 SCAN 或離開畫面時呼叫 `arSession.pause()` 並解除掛載。
 
 ---
@@ -118,7 +120,12 @@ flowchart TD
 - `sim-judy`（`Judy`，距離約 `3.1m`、方位約 `+5°`，公開名片）
 - `sim-kira`（`Kira`，距離約 `4.4m`、方位約 `+36°`，隱身示範目標）
 
-拖曳畫面下方滑桿時，透過 `SpatialMath.rotateHorizontal` 旋轉各目標相對方向；對 `V` 或 `Judy` 發送訊息後，會於 `250ms` 回傳送達確認，並於 `1200ms` 回傳情境自動回覆。
+拖曳下方 **模擬姿態** 面板中的兩個滑桿時：
+- **水平滑桿（`-90° ~ +90°`）**：透過 `SpatialMath.rotateHorizontal` 旋轉各目標相對方向。
+- **傾角滑桿（`0° ~ 75°`）**：透過 `SpatialMath.tiltToDeviceFrame` 與 `SpatialMath.gravityVector` 產生真實傾斜後的原始 UWB 向量與對應重力向量，再送進與實機完全相同的 `SpatialMath.levelDirection` 管線。
+- **補償 ON / OFF 按鈕**：可即時切換水平補償開關，在雷達上觀察斜拿手機（如 `60°`）時的方位畸變如何被修正；切換到 AR 模式時，也會看到名片隨傾角上下移動，並於水平掃視累積 `≥ 12°`（或點擊「完成校準」）後從 `CALIBRATING` 轉為 `AR CONVERGED`。
+
+對 `V` 或 `Judy` 發送訊息後，會於 `250ms` 回傳送達確認，並於 `1200ms` 回傳情境自動回覆。
 
 ---
 

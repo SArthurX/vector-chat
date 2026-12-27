@@ -52,6 +52,11 @@ iPhone 上 Apple 的 `NearbyInteraction`（UWB）框架只提供**公分級距�
 
 ### 3.3 指向錐角鎖定引擎（`TargetingEngine`）
 - **正確座標系**：嚴格遵循 `NINearbyObject.direction` 的 `-z` 為正前方定義，修復舊版 180° 偏差。
+- **手持傾角補償（`CoreMotion`）**：透過 `DeviceMotionService` 即時讀取重力向量，將傾斜持握下的原始 UWB 向量投影回水平世界方向框（`SpatialMath.levelDirection`），消除斜拿看雷達時的方向畸變。
+- **依模式區分鎖定判定（`TargetingMode`）**：
+  - **SCAN 模式（`.horizontal`）**：依重力水平補償後的水平方位角與真實世界俯仰角判定，手機自然傾斜 35°～45° 仍可穩穩鎖定正前方目標。
+  - **AR 模式（`.cameraAxis`）**：依原始裝置鏡頭軸（`rawDirection`）的 3D 離軸角判定，準星對準誰就鎖定誰。
+- **AR 空間收斂引導**：實作 `NIAlgorithmConvergence` 監聽，未收斂時於 AR HUD 顯示具體中文校準提示（光線不足、水平/垂直掃視、移動不足）。
 - **平滑濾波**：對距離與方向向量做指數平滑與單位正規化，避免 HUD 晃動。
 - **遲滯防抖（Hysteresis）**：
   - 進入門檻：離軸角 `≤ 18°`、俯仰角 `≤ 45°`、距離 `≤ 8.0m`，並經過 `0.22s` 鎖定動畫斜坡。
@@ -66,7 +71,8 @@ iPhone 上 Apple 的 `NearbyInteraction`（UWB）框架只提供**公分級距�
 - 收到新訊息時，若不在該聊天室，會觸發 App 內 HUD 橫幅提醒（點擊直達對話）與本地通知。
 
 ### 3.5 Simulator 模擬演練模式
-- 內建 3 位虛擬目標（`V`、`Judy` 與隱身示範目標 `Kira`），提供虛擬朝向滑桿（`-180° ~ +180°`）。
+- 內建 3 位虛擬目標（`V`、`Judy` 與隱身示範目標 `Kira`），提供水平轉向滑桿（`-90° ~ +90°`）、**手持傾角滑桿（`0° ~ 75°`）**與 **傾角補償 ON / OFF** 切換，以真實剛體旋轉公式產生傾斜後的原始 UWB 向量與重力向量，直接對比補償前後差異。
+- AR 模擬模式內建校準流程：水平掃視累積 `≥ 12°` 或點擊「完成校準」即可進入 `AR CONVERGED`。
 - 支援完整體驗：掃描鎖定、遲滯切換、AR 虛擬視場投影、隱身遮蔽與虛擬自動回覆聊天。
 
 ---
@@ -89,8 +95,9 @@ vector-chat/
 │   └── LocalStore.swift                 # UserDefaults 本地持久化
 ├── Services/
 │   ├── PeerTransport.swift              # 多 MCSession 加密 P2P 傳輸
-│   ├── UWBRangingService.swift          # 多 NISession 測距與 ARSession 融合
-│   ├── SimulationService.swift          # Simulator 虛擬目標與自動回覆
+│   ├── UWBRangingService.swift          # 多 NISession 測距、收斂狀態與 ARSession 融合
+│   ├── DeviceMotionService.swift        # CoreMotion 重力向量服務（傾角補償）
+│   ├── SimulationService.swift          # Simulator 虛擬目標、傾角模擬與自動回覆
 │   ├── NotificationService.swift        # 本地通知封裝
 │   └── VectorChatCoordinator.swift      # 單一狀態來源 (@Observable @MainActor)
 └── Views/
