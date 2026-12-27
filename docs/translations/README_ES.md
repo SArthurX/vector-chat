@@ -139,4 +139,4 @@ xcodebuild test \
 
 ## 📄 Licencia
 
-MIT License — consulta [LICENSE](../../LICENSE).
+GNU General Public License v3.0 (GPL-3.0) — consulta [LICENSE](../../LICENSE).

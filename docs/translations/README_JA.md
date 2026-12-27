@@ -139,4 +139,4 @@ xcodebuild test \
 
 ## 📄 ライセンス
 
-MIT License — 詳細は [LICENSE](../../LICENSE) をご覧ください。
+GNU General Public License v3.0 (GPL-3.0) — 詳細は [LICENSE](../../LICENSE) をご覧ください。
