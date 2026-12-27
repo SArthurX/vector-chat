@@ -99,6 +99,53 @@ struct SpatialMathTests {
         #expect(approx(simd_length(smoothed), 1.0, tolerance: 0.001))
         #expect(smoothed.x > 0 && smoothed.z < 0)
     }
+
+    @Test func tiltAndLevelRoundTripAcrossPitchesAndRoll() {
+        let worldDir = SpatialMath.normalized(SIMD3<Float>(0.35, 0.12, -0.92))
+        let configs: [(pitch: Float, roll: Float)] = [
+            (0, 0),
+            (45, 0),
+            (70, 0),
+            (90, 0),
+            (0, 20),
+            (45, 20),
+            (70, 20)
+        ]
+
+        for cfg in configs {
+            let p = SpatialMath.radians(cfg.pitch)
+            let r = SpatialMath.radians(cfg.roll)
+            let raw = SpatialMath.tiltToDeviceFrame(worldDirection: worldDir, pitchRadians: p, rollRadians: r)
+            let gravity = SpatialMath.gravityVector(pitchRadians: p, rollRadians: r)
+            let leveled = SpatialMath.levelDirection(raw, gravity: gravity)
+
+            #expect(approx(leveled.x, worldDir.x, tolerance: 0.01))
+            #expect(approx(leveled.y, worldDir.y, tolerance: 0.01))
+            #expect(approx(leveled.z, worldDir.z, tolerance: 0.01))
+        }
+    }
+
+    @Test func tiltedTargetAzimuthDistortionFixedByLeveling() {
+        let worldAz = SpatialMath.radians(20)
+        let worldDir = SIMD3<Float>(sin(worldAz), 0, -cos(worldAz))
+        let pitch = SpatialMath.radians(60)
+
+        let raw = SpatialMath.tiltToDeviceFrame(worldDirection: worldDir, pitchRadians: pitch)
+        let rawAzDeg = SpatialMath.degrees(SpatialMath.azimuth(of: raw))
+        #expect(rawAzDeg > 34)
+
+        let gravity = SpatialMath.gravityVector(pitchRadians: pitch)
+        let leveled = SpatialMath.levelDirection(raw, gravity: gravity)
+        #expect(approx(SpatialMath.degrees(SpatialMath.azimuth(of: leveled)), 20.0, tolerance: 0.05))
+        #expect(approx(SpatialMath.degrees(SpatialMath.elevation(of: leveled)), 0.0, tolerance: 0.05))
+    }
+
+    @Test func pitchDegreesFromGravityMatchesExpectedAngles() {
+        for expected in [Float(0), Float(45), Float(90)] {
+            let g = SpatialMath.gravityVector(pitchRadians: SpatialMath.radians(expected))
+            #expect(approx(SpatialMath.pitchDegrees(fromGravity: g), expected, tolerance: 0.05))
+        }
+    }
 }
 
 @Suite("TargetingEngine")
@@ -175,6 +222,46 @@ struct TargetingEngineTests {
         let snap = engine.update(peers: [far], now: t0.addingTimeInterval(0.5))
         #expect(snap.candidatePeerID == nil)
         #expect(snap.lockedPeerID == nil)
+    }
+
+    @Test func horizontalModeLocksTiltedTargetWhileCameraAxisRejectsIt() {
+        let t0 = Date(timeIntervalSince1970: 5000)
+        let tLock = t0.addingTimeInterval(0.3)
+
+        func makeTiltedPeer(updatedAt: Date, tiltDegrees: Float) -> NearbyPeer {
+            let leveled = SIMD3<Float>(0, 0, -1)
+            let raw = SpatialMath.tiltToDeviceFrame(
+                worldDirection: leveled,
+                pitchRadians: SpatialMath.radians(tiltDegrees)
+            )
+            let spatial = SpatialReading(
+                distance: 2.0,
+                direction: leveled,
+                rawDirection: raw,
+                worldPosition: nil,
+                azimuthRadians: SpatialMath.azimuth(of: leveled),
+                elevationRadians: SpatialMath.elevation(of: leveled),
+                offAxisRadians: SpatialMath.offAxisAngle(of: leveled),
+                updatedAt: updatedAt
+            )
+            return NearbyPeer(id: "t", fallbackName: "T", linkState: .ranging, spatial: spatial)
+        }
+
+        // 45° phone tilt: horizontal mode still locks, cameraAxis rejects
+        var horizontalEngine = TargetingEngine()
+        _ = horizontalEngine.update(peers: [makeTiltedPeer(updatedAt: t0, tiltDegrees: 45)], mode: .horizontal, now: t0)
+        let hSnap = horizontalEngine.update(peers: [makeTiltedPeer(updatedAt: tLock, tiltDegrees: 45)], mode: .horizontal, now: tLock)
+        #expect(hSnap.lockedPeerID == "t")
+
+        var cameraEngine = TargetingEngine()
+        _ = cameraEngine.update(peers: [makeTiltedPeer(updatedAt: t0, tiltDegrees: 45)], mode: .cameraAxis, now: t0)
+        let cRejected = cameraEngine.update(peers: [makeTiltedPeer(updatedAt: tLock, tiltDegrees: 45)], mode: .cameraAxis, now: tLock)
+        #expect(cRejected.lockedPeerID == nil)
+
+        // When rear camera aims within 10° of target, cameraAxis locks
+        _ = cameraEngine.update(peers: [makeTiltedPeer(updatedAt: tLock.addingTimeInterval(0.1), tiltDegrees: 10)], mode: .cameraAxis, now: tLock.addingTimeInterval(0.1))
+        let cLocked = cameraEngine.update(peers: [makeTiltedPeer(updatedAt: tLock.addingTimeInterval(0.4), tiltDegrees: 10)], mode: .cameraAxis, now: tLock.addingTimeInterval(0.4))
+        #expect(cLocked.lockedPeerID == "t")
     }
 }
 
