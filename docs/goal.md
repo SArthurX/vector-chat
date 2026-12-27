@@ -1,7 +1,7 @@
-# Vector Chat（指向通訊）— 產品目標與 v2 技術規格
+# Vector Chat（指向通訊）— 產品目標與技術規格
 
 > 建立日期：2026-12-27  
-> 適用版本：Vector Chat v2（iPhone MVP）
+> 適用範圍：Vector Chat（iPhone MVP；正式版號統一透過 Git Tag 標記）
 
 ---
 
@@ -77,7 +77,7 @@ iPhone 上 Apple 的 `NearbyInteraction`（UWB）框架只提供**公分級距�
 
 ---
 
-## 4. v2 系統架構與封包協定
+## 4. 系統架構與封包協定
 
 ```
 vector-chat/
@@ -131,8 +131,8 @@ enum WirePacket: Codable, Sendable {
 
 ### Phase 1 — iPhone MVP（目前目標）
 - [x] 釐清願景、隱私邊界與純離線 P2P 架構
-- [ ] v2 Core：資料模型、`WirePacket`、`SpatialMath`、`TargetingEngine`、`LocalStore`
-- [ ] v2 Services：重構 `PeerTransport`、多 Peer `UWBRangingService`（含暫停恢復與 ARSession 融合）、`SimulationService`、`VectorChatCoordinator`
+- [ ] Core：資料模型、`WirePacket`、`SpatialMath`、`TargetingEngine`、`LocalStore`
+- [ ] Services：重構 `PeerTransport`、多 Peer `UWBRangingService`（含暫停恢復與 ARSession 融合）、`SimulationService`、`VectorChatCoordinator`
 - [ ] 雙模式 Cyberpunk HUD、公開名片卡、隱身切換與 1 對 1 指向聊天
 - [ ] 單元測試覆蓋核心數學、鎖定狀態機、封包編解碼與本地儲存
 
