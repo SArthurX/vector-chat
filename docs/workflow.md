@@ -172,3 +172,26 @@ xcodebuild test -project vector-chat.xcodeproj \
 ```
 
 若改在 Xcode GUI 執行，直接打開 `vector-chat.xcodeproj`，目標選 `iPhone 16`（或任意 iOS 17+/18+ Simulator）按 `Cmd + R` 即可啟動模擬演練模式，按 `Cmd + U` 執行測試。
+
+---
+
+## 8. Git 分支與提交規範
+
+### 8.1 分支命名規範
+- `main`：穩定整合主線，保持可編譯與通過單元測試，不直接提交半成品。
+- `feat/<topic>`：新功能開發（例：`feat/phase2-interactions`）。
+- `fix/<topic>`：錯誤修復。
+- `refactor/<topic>`：重構（不改變外部行為）。
+- `docs/<topic>`：文件新增或更新。
+- `test/<topic>`：測試新增或修正。
+
+### 8.2 Commit 規範
+- 採用 **Conventional Commits** 格式：`feat(...)`、`fix(...)`、`refactor(...)`、`docs(...)`、`test(...)`（範圍可視需要省略）。
+- 依功能／關注點拆分獨立 commit，每個 commit 只承載一項完整且獨立的邏輯變更，避免將多項不相關改動混在單一 commit 中。
+- 提交前確認工作區狀態，避免誤加未追蹤的暫存檔、憑證檔或 IDE 個人設定檔。
+
+### 8.3 整合流程
+1. 從最新的 `main` 切出對應前綴的短週期工作分支。
+2. 完成開發後，將分支 rebase 至最新 `main` 並解決衝突。
+3. 確認 `xcodebuild` 編譯成功並通過單元測試後再合入 `main`。
+4. 合併完成後刪除已合入的工作分支，保持分支清單整潔。
