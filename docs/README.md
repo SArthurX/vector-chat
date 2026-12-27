@@ -3,7 +3,9 @@
 ## 📚 Main Documentation
 
 - [Product Vision & v2 Spec (`goal.md`)](goal.md) — 2077-inspired directional communication goals, MVP spec, wire protocol, and roadmap
-- [Runtime Workflow, Testing & Build Guide (`workflow.md`)](workflow.md) — end-to-end flow diagrams, free Apple Account device testing, and `xcodebuild` commands
+- [Runtime Workflow, Testing & Build Guide (`workflow.md`)](workflow.md) — end-to-end flow diagrams, free Apple Account device testing, `xcodebuild` commands, and Git branching convention
+- [Product Strategy & Commercial Viability (`strategy.md`)](strategy.md) — positioning, B2B/community/anchor scenarios, P0–P2 improvements, and GTM validation metrics
+- [Architecture Bottlenecks & UX Analysis (`bottlenecks.md`)](bottlenecks.md) — code-grounded analysis of background limits, payload scaling, 8-peer cap, power/NLOS, and top 5 mitigations
 - [Project README (English)](../README.md)
 - [Project README (繁體中文)](translations/README_ZH-TW.md)
 - [Translation Index](translations/README.md)
