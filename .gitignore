@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.moved-aside
+*.xcscmblueprint
+*.xccheckout
+build/
+.build/
+
+# Logs & temp files
+*.log
+*.tmp
