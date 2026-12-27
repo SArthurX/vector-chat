@@ -1,15 +1,17 @@
 # Vector Chat（指向通訊）
 
+> 本檔為多語系 README 的**主要維護來源**；更新後再同步譯至根目錄 [README.md](../../README.md) 與其他語系版本。
+
 一個以《Cyberpunk 2077》「視線即連線」為靈感的純離線 iOS MVP：結合 Apple Ultra Wideband（`NearbyInteraction`）、`CoreMotion` 重力水平補償、選用 `ARKit` 相機輔助定位，以及加密點對點網路（`MultipeerConnectivity`），讓你**把手機朝向對方即可掃描公開名片並展開 1 對 1 指向聊天**。
 
-**語言版本**：🇺🇸 [English](README.md) · 🇹🇼 [繁體中文](README.zh-TW.md)
+**語言版本**：🇺🇸 [English](../../README.md) · 🇹🇼 [繁體中文](README_ZH-TW.md) · 🇯🇵 [日本語](README_JA.md) · 🇫🇷 [Français](README_FR.md) · 🇪🇸 [Español](README_ES.md)
 
 ## 📚 文件導覽
 
-- 🎯 [產品願景與技術規格書（`docs/goal.md`）](docs/goal.md) — 設計目標、MVP 規格、封包協定與 Roadmap
-- 🧭 [系統運作流程、實機測試與 CI 指南（`docs/workflow.md`）](docs/workflow.md) — 時序／流程圖、免費帳號實測、CI 側載打包與 Git 分支規範
-- 💼 [產品策略與商業價值分析（`docs/strategy.md`）](docs/strategy.md) — 產品定位、B2B／社群／商業錨點場景、P0–P2 改進空間與驗證指標
-- 🧱 [架構瓶頸與 UX 限制分析（`docs/bottlenecks.md`）](docs/bottlenecks.md) — 背景限制、大封包阻塞、8 人上限、耗電／NLOS 遮擋與解法優先序
+- 🎯 [產品願景與技術規格書（`docs/goal.md`）](../goal.md) — 設計目標、MVP 規格、封包協定與 Roadmap
+- 🧭 [系統運作流程、實機測試與 CI 指南（`docs/workflow.md`）](../workflow.md) — 時序／流程圖、免費帳號實測、CI 側載打包與 Git 分支規範
+- 💼 [產品策略與商業價值分析（`docs/strategy.md`）](../strategy.md) — 產品定位、B2B／社群／商業錨點場景、P0–P2 改進空間與驗證指標
+- 🧱 [架構瓶頸與 UX 限制分析（`docs/bottlenecks.md`）](../bottlenecks.md) — 背景限制、大封包阻塞、8 人上限、耗電／NLOS 遮擋與解法優先序
 
 ## ✨ 核心功能
 
@@ -48,7 +50,12 @@
 │   ├── goal.md                          # 產品願景與技術規格書
 │   ├── workflow.md                      # 運作流程、測試、CI 與 Git 規範
 │   ├── strategy.md                      # 產品策略與商業價值分析
-│   └── bottlenecks.md                   # 架構瓶頸與 UX 限制分析
+│   ├── bottlenecks.md                   # 架構瓶頸與 UX 限制分析
+│   └── translations/                    # 多語系 README（單一維護來源：繁中）
+│       ├── README_ZH-TW.md              # 繁體中文（主要來源）
+│       ├── README_JA.md                 # 日語
+│       ├── README_FR.md                 # 法語
+│       └── README_ES.md                 # 西班牙語
 ├── vector-chat/
 │   ├── App/
 │   │   └── VectorChatApp.swift          # 唯一 @main 入口點（暗色主題）
@@ -106,7 +113,7 @@ enum WirePacket: Codable, Equatable, Sendable {
 
 ## 🤖 CI/CD 與無簽章 `.ipa` 打包
 
-[`.github/workflows/ios-ci.yml`](.github/workflows/ios-ci.yml) 無須付費 Apple Developer 帳號即可運作：
+[`.github/workflows/ios-ci.yml`](../../.github/workflows/ios-ci.yml) 無須付費 Apple Developer 帳號即可運作：
 
 - **`build-and-test`**（推上 `main`、`feat/**`、`fix/**`、tags `v*` 或開 PR 至 `main` 時自動觸發）：在可用的 iPhone Simulator 上執行 `xcodebuild test -only-testing:vector-chatTests`。
 - **`package-unsigned-ipa`**（手動 `workflow_dispatch` 或推 `v*` tag）：以 `Release -sdk iphoneos` 無簽章編譯並上傳 `vector-chat-unsigned.ipa`（保留 30 天 Artifact）。測試者可使用 **Sideloadly**、**AltStore** 或 **SideStore** 搭配免費 Apple Account 簽章側載（7 天需續簽）。
@@ -128,8 +135,8 @@ xcodebuild test \
 - iOS 進入背景後會暫停 `NISession`，雙方需維持 App 於前景以進行即時 UWB 測距。
 - 預設鎖定門檻為 8 公尺（室內 10 公尺內無金屬遮擋時最佳）。
 - `MultipeerConnectivity` 同時最多支援 8 個近場連線節點。
-- 詳細工程分析與改善優先序見 [`docs/bottlenecks.md`](docs/bottlenecks.md)。
+- 詳細工程分析與改善優先序見 [`docs/bottlenecks.md`](../bottlenecks.md)。
 
 ## 📄 授權條款
 
-MIT License — 詳見 [LICENSE](LICENSE)。
+MIT License — 詳見 [LICENSE](../../LICENSE)。

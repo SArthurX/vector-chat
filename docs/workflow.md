@@ -212,3 +212,6 @@ xcodebuild test -project vector-chat.xcodeproj \
 ### 8.4 Release Tag 規範
 - 正式版號統一透過語意化 Git Tag（例如 `v0.1.0`、`v1.0.0`）在 `main` 上標記，**不在文件標題或內文硬寫版號**。
 - 推送 `v*` tag 時會自動觸發 `.github/workflows/ios-ci.yml` 執行單元測試並打包 Unsigned `.ipa` Artifact。
+
+### 8.5 多語系 README 維護慣例
+- 以 `docs/translations/README_ZH-TW.md` 作為單一主要維護來源；更新繁中版後，再同步譯至根目錄 `README.md` 與 `docs/translations/README_JA.md`、`README_FR.md`、`README_ES.md`。
