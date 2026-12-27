@@ -416,7 +416,7 @@
 				INFOPLIST_FILE = "vector-chat/Info.plist";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "需要此權限來與附近設備連線";
 				INFOPLIST_KEY_NSCameraUsageDescription = "需要使用相機來提高目標方向的準確性。";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "需要本地網路權限以探索並連接附近的 Vector Chat 裝置（純離線 P2P 傳輸）。";
 				INFOPLIST_KEY_NSNearbyInteractionUsageDescription = "需要此權限來與附近設備交互";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
@@ -452,7 +452,7 @@
 				INFOPLIST_FILE = "vector-chat/Info.plist";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "需要此權限來與附近設備連線";
 				INFOPLIST_KEY_NSCameraUsageDescription = "需要使用相機來提高目標方向的準確性。";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "需要本地網路權限以探索並連接附近的 Vector Chat 裝置（純離線 P2P 傳輸）。";
 				INFOPLIST_KEY_NSNearbyInteractionUsageDescription = "需要此權限來與附近設備交互";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
