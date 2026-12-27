@@ -3,6 +3,7 @@
 ## 📚 Main Documentation
 
 - [Product Vision & v2 Spec (`goal.md`)](goal.md) — 2077-inspired directional communication goals, MVP spec, wire protocol, and roadmap
+- [Runtime Workflow, Testing & Build Guide (`workflow.md`)](workflow.md) — end-to-end flow diagrams, free Apple Account device testing, and `xcodebuild` commands
 - [Project README (English)](../README.md)
 - [Project README (繁體中文)](translations/README_ZH-TW.md)
 - [Translation Index](translations/README.md)
