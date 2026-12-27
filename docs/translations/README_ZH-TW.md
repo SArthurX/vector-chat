@@ -139,4 +139,4 @@ xcodebuild test \
 
 ## 📄 授權條款
 
-MIT License — 詳見 [LICENSE](../../LICENSE)。
+GNU General Public License v3.0 (GPL-3.0) — 詳見 [LICENSE](../../LICENSE)。
